@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Creación de nuevo proyecto</title>
-  <link rel="stylesheet" ../css/estilos.css>
+  <link rel="stylesheet" href="/css/estilos.css">
   <style>
     body {
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -359,6 +359,7 @@ input[type="file"]::-webkit-file-upload-button:hover {
 }
 
   </style>
+  <script src="/js/form-tools.js"></script>
 </head>
 <body>
 
@@ -383,9 +384,10 @@ input[type="file"]::-webkit-file-upload-button:hover {
     </div>
 
     <div class="acciones">
-      <input type="text" placeholder="Buscar..">
-      <select>
-        <option value="">Filtrar por...</option>
+      <input type="search" id="buscarProyectoExistente" maxlength="150" aria-label="Buscar proyectos existentes" placeholder="Buscar proyectos (Enter)">
+      <select id="filtrarProyectoExistente" aria-label="Filtrar proyectos existentes">
+        <option value="">Filtrar proyectos por estado</option>
+        <option>Pendiente</option><option>Aprobado</option><option>Rechazado</option><option>En curso</option><option>Finalizado</option>
       </select>
       <button onclick="location.href='/emprendedor/crearproyecto.html'">Crear nuevo proyecto ➕</button>
       <button class="descargar">Descargar formato de registro</button>
@@ -397,9 +399,9 @@ input[type="file"]::-webkit-file-upload-button:hover {
       <div class="form-grid">
         <div>
           <label for="nombreProyecto">Nombre del proyecto</label>
-          <input type="text" id="nombreProyecto">
-          <label for="descripcion">Descripción</label>
-          <textarea id="descripcion"></textarea>
+          <input type="text" id="nombreProyecto" required maxlength="150">
+          <label for="descripcion">Descripción (opcional)</label>
+          <textarea id="descripcion" maxlength="16000"></textarea>
         </div>
         <div>
           <label for="archivo">Subir formato de registro:</label>
@@ -438,12 +440,19 @@ input[type="file"]::-webkit-file-upload-button:hover {
   </div>
 
  <script>
+  document.getElementById("buscarProyectoExistente").addEventListener("keydown", event => {
+    if (event.key === "Enter") window.location.assign("/emprendedor/proyectos.html?buscar=" + encodeURIComponent(event.target.value.trim()));
+  });
+  document.getElementById("filtrarProyectoExistente").addEventListener("change", event => {
+    if (event.target.value) window.location.assign("/emprendedor/proyectos.html?estatus=" + encodeURIComponent(event.target.value));
+  });
+  document.querySelector(".descargar").addEventListener("click", () => window.location.assign("/documentos/Formato_20de_20_Registro.docx"));
   // ========== VARIABLES GLOBALES ==========
   const sociosAgregados = [];
 
   // ========== INICIALIZACIÓN ==========
   document.addEventListener('DOMContentLoaded', async () => {
-  console.log("Página lista. Esperando búsqueda...");
+
 });
 
 
@@ -452,7 +461,7 @@ input[type="file"]::-webkit-file-upload-button:hover {
   // ================================
   async function cargarSocios(filtro = '') {
     try {
-      const res = await fetch(`http://localhost:3001/api/usuarios?nombre=${filtro}`);
+      const res = await FormTools.fetch(`/api/usuarios?nombre=${filtro}`);
       const data = await res.json();
       const contenedor = document.getElementById('agregarSocios');
       contenedor.innerHTML = '';
@@ -468,12 +477,12 @@ input[type="file"]::-webkit-file-upload-button:hover {
         card.innerHTML = `
           <div class="info">
             <img src="/images/user-icon.png" alt="icono usuario">
-            <span><strong>${u.Nombre || u.nombre} ${u.Apellido || u.apellido}</strong></span>
+            <span><strong>${FormTools.escapeHtml(u.Nombre || u.nombre)} ${FormTools.escapeHtml(u.Apellido || u.apellido)}</strong></span>
           </div>
           <div class="acciones-socio">
-<button class="btn-add" 
-        data-id="${u.Id_Persona || u.id_persona}" 
-        data-nombre="${u.Nombre || u.nombre} ${u.Apellido || u.apellido}">
+<button class="btn-add"
+        data-id="${FormTools.escapeHtml(u.Id_Persona || u.id_persona)}"
+        data-nombre="${FormTools.escapeHtml(u.Nombre || u.nombre)} ${FormTools.escapeHtml(u.Apellido || u.apellido)}">
   Añadir
 </button>
           </div>
@@ -492,7 +501,7 @@ input[type="file"]::-webkit-file-upload-button:hover {
     const filtro = document.getElementById('buscarSocioInput').value.trim();
     await cargarSocios(filtro);
   });
-  
+
   document.getElementById('buscarSocioInput').addEventListener('input', async (e) => {
   const filtro = e.target.value.trim();
   if (filtro.length >= 2) {
@@ -537,7 +546,7 @@ function actualizarListaSocios() {
     const li = document.createElement('li');
     li.dataset.id = socio.id_persona;
     li.innerHTML = `
-      <span>${socio.nombre}</span>
+      <span>${FormTools.escapeHtml(socio.nombre)}</span>
       <button class="btnEliminarSocio">Quitar</button>
     `;
     lista.appendChild(li);
@@ -554,7 +563,7 @@ function actualizarListaSocios() {
     const archivoInput = document.querySelector('#archivo');
     const socios = sociosAgregados || [];
 
-    if (!nombreProyecto || !descripcion) {
+    if (!nombreProyecto) {
       alert('Por favor, completa todos los campos obligatorios.');
       return;
     }
@@ -569,7 +578,12 @@ function actualizarListaSocios() {
 
     if (archivoInput.files.length > 0) {
       const archivo = archivoInput.files[0];
+      if (archivo.size === 0 || archivo.size > 10 * 1024 * 1024 || !/\.(pdf|docx?|PDF|DOCX?)$/.test(archivo.name)) {
+        FormTools.message("Selecciona un PDF, DOC o DOCX no vacío de hasta 10 MB."); return;
+      }
       const reader = new FileReader();
+      document.getElementById("btnGuardar").disabled = true;
+      reader.onerror = () => { document.getElementById("btnGuardar").disabled = false; FormTools.message("No se pudo leer el archivo. Inténtalo nuevamente."); };
 
       reader.onloadend = async () => {
         archivoBase64 = reader.result.split(",")[1];
@@ -584,7 +598,7 @@ function actualizarListaSocios() {
 
   async function guardarProyecto(id_usuario, nombreProyecto, descripcion, archivoBase64, socios) {
     try {
-      const response = await fetch('http://localhost:3001/api/crearProyecto', {
+      const response = await FormTools.fetch('/api/crearProyecto', {
         method: 'POST',
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -608,6 +622,8 @@ function actualizarListaSocios() {
     } catch (error) {
       console.error('Error al guardar:', error);
       alert('Error de conexión con el servidor');
+    } finally {
+      document.getElementById("btnGuardar").disabled = false;
     }
   }
 

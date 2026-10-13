@@ -376,7 +376,7 @@
       .main-container {
         flex-direction: column;
       }
-      
+
       .sidebar {
         width: 100%;
       }
@@ -388,25 +388,26 @@
         align-items: flex-start;
         gap: 15px;
       }
-      
+
       .search-container {
         flex-direction: column;
         align-items: flex-start;
       }
-      
+
       .search-input {
         width: 100%;
       }
-      
+
       .actions {
         flex-direction: column;
       }
-      
+
       .btn {
         justify-content: center;
       }
     }
   </style>
+  <script src="/js/form-tools.js"></script>
 </head>
 <body>
   <!-- ====== NAVBAR ====== -->
@@ -499,15 +500,15 @@
     const tablaDatos = document.getElementById("tablaDatos");
 
     // URL de la API
-    const API_URL = "http://localhost:3001/api/reportes/proyectos";
+    const API_URL = "/api/reportes/proyectos";
 
     // Función para cargar los emprendedores
     async function cargarProyectos() {
       try {
-        const respuesta = await fetch(API_URL);
+        const respuesta = await FormTools.fetch(API_URL);
         const datos = await respuesta.json();
 
-        console.log("Datos recibidos:", datos);
+
 
         tablaBody.innerHTML = ""; // limpiar tabla
 
@@ -528,15 +529,15 @@
             <td>${e.id_proyecto || "<span style='color: #a0aec0;"}</td>
             <td>${e.nombre_proyecto || "<span style='color: #a0aec0;'"}</td>
             <td>
-              <div style="font-weight: 600;">${e.nombre} ${e.apellido}</div>
+              <div style="font-weight: 600;">${FormTools.escapeHtml(e.nombre)} ${FormTools.escapeHtml(e.apellido)}</div>
             </td>
-            <td>${e.fecha_inicio ? new Date(e.fecha_inicio).toLocaleDateString() : '<span style="color: #a0aec0;">—</span>'}</td>
+            <td>${e.fecha_inicio ? FormTools.date(e.fecha_inicio).toLocaleDateString() : '<span style="color: #a0aec0;">—</span>'}</td>
             <td>${e.estatus || "<span style='color: #a0aec0;'>—</span>"}</td>
             <td>${e.progreso || "<span style='color: #a0aec0;'>—</span>"}</td>
           `;
           tablaBody.appendChild(fila);
         });
-        
+
       } catch (err) {
         console.error("ERROR AL OBTENER DATOS:", err);
         tablaDatos.style.display = 'none';
@@ -631,7 +632,7 @@
         mensajeVacio.innerHTML = `
           <div class="empty-state-icon">🔍</div>
           <h3>No se encontraron resultados</h3>
-          <p>No hay proyectos que coincidan con "${filtro}"</p>
+          <p>No hay proyectos que coincidan con "${FormTools.escapeHtml(filtro)}"</p>
         `;
         mensajeVacio.style.display = 'block';
       } else if (filtro === "") {
@@ -651,7 +652,7 @@
       e.preventDefault();
       window.location.href = rol === 'emprendedor' ? 'inicioE.html' : 'inicioC.html';
     });
-    
+
     document.getElementById('btnProyectos').addEventListener('click', e => {
       e.preventDefault();
       window.location.href = `proyectos.html?rol=${rol}`;

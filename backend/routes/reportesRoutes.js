@@ -1,5 +1,11 @@
 const express = require('express');
-const router = express.Router();
+const router = express.Router({ caseSensitive: true });
+const { integer } = require("../lib/validation");
+const { sendError } = require("../lib/errors");
+["id_proyecto","id_usuario","id"].forEach(name => router.param(name, (req, res, next, value) => {
+  try { integer(value, name); next(); } catch (error) { sendError(res, error); }
+}));
+
 console.log("ROUTES REPORTES CARGADAS");
 
 // IMPORTA el objeto correctamente
@@ -25,7 +31,7 @@ router.get("/estadisticas",reportesController.getEstadisticas);
 //Rutas para emprendedor
 
 //lista filtrada
-router.get("/proyectos", reportesController.getProyectosFiltrados);
+// /proyectos serves coordinator reports; entrepreneur listing uses /proyectos/usuario/:id_usuario.
 //lista proyectos del usuario
 router.get('/proyectos/usuario/:id_usuario', reportesController.getProyectosDeUsuario); // lista proyectos del usuario
 // Buscar proyectos por nombre (acepta ?idUsuario= )

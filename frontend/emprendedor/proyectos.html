@@ -180,6 +180,7 @@
     .estatus-aprobado { color:#27ae60; font-weight:bold; }
     .estatus-rechazado { color:#c0392b; font-weight:bold; }
   </style>
+  <script src="/js/form-tools.js"></script>
 </head>
 
 <body>
@@ -241,12 +242,12 @@
   if (rol === 'coordinador') btnCrear.style.display = 'none';
 
   document.getElementById('btnSeguimiento').onclick = () => {
-    window.location.href = `seguimientoProyectos.html?rol=${rol}`;
+    window.location.href = "/coordinador/seguimientoProyectos.html";
   };
 
   document.getElementById('btnHome').onclick = (e) => {
     e.preventDefault();
-    window.location.href = (rol === 'coordinador') ? 'inicioC.html' : 'inicioE.html';
+    window.location.href = (rol === 'coordinador' || rol === 'administrador') ? '/coordinador/inicioC.html' : '/emprendedor/inicioE.html';
   };
 
   // --- Cargar tabla ---
@@ -277,11 +278,15 @@
 
     const endpoint =
       tipo === "coordinador"
-        ? `http://localhost:3001/api/proyectos/${id_usuario}?rol=coordinador`
-        : `http://localhost:3001/api/proyectos/${id_usuario}`;
+        ? `/api/proyectos/${id_usuario}?rol=coordinador`
+        : `/api/proyectos/${id_usuario}`;
 
-    const res = await fetch(endpoint);
-    const data = await res.json();
+    const res = await FormTools.fetch(endpoint);
+    let data = await res.json();
+    const filters = new URLSearchParams(location.search);
+    const title = (filters.get("buscar") || "").toLocaleLowerCase("es");
+    const status = filters.get("estatus");
+    data = data.filter(project => project.nombre_proyecto.toLocaleLowerCase("es").includes(title) && (!status || project.estatus === status));
     const tabla = document.querySelector("table");
     const tbody = document.createElement("tbody");
 
@@ -301,15 +306,15 @@
   const puedeGestionar = (tipo === "coordinador" || tipo === "administrador");
 
   fila.innerHTML = `
-    <td>${p.nombre_proyecto}</td>
-    <td>${responsable}</td>
-    <td>${p.fecha_inicio ? new Date(p.fecha_inicio).toLocaleDateString() : "-"}</td>
-    <td>${p.estatus}</td>
-    <td>${p.progreso}</td>
+    <td>${FormTools.escapeHtml(p.nombre_proyecto)}</td>
+    <td>${FormTools.escapeHtml(responsable)}</td>
+    <td>${FormTools.escapeHtml(p.fecha_inicio ? FormTools.date(p.fecha_inicio).toLocaleDateString() : "-")}</td>
+    <td>${FormTools.escapeHtml(p.estatus)}</td>
+    <td>${FormTools.escapeHtml(p.progreso)}</td>
     <td>
       ${
         puedeGestionar
-          ? `<button class="gestionar-btn" data-id="${p.id_proyecto}">Gestionar</button>`
+          ? `<button class="gestionar-btn" data-id="${FormTools.escapeHtml(p.id_proyecto)}">Gestionar</button>`
           : `<span style="color:#888;">Sin permisos</span>`
       }
     </td>
@@ -353,7 +358,7 @@
 
     btnAprobar.onclick = async () => {
       const id = modal.dataset.id;
-      await fetch(`http://localhost:3001/api/proyectos/estatus`, {
+      await FormTools.fetch(`/api/proyectos/estatus`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id_proyecto: id, estatus: "Aprobado" })
@@ -365,7 +370,7 @@
 
     btnRechazar.onclick = async () => {
       const id = modal.dataset.id;
-      await fetch(`http://localhost:3001/api/proyectos/estatus`, {
+      await FormTools.fetch(`/api/proyectos/estatus`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id_proyecto: id, estatus: "Rechazado" })
@@ -377,7 +382,7 @@
 
     btnDescargar.onclick = () => {
       const id = modal.dataset.id;
-      window.open(`http://localhost:3001/api/archivo/${id}`, "_blank");
+      window.open(`/api/archivo/${id}`, "_blank");
     };
   });
 </script>

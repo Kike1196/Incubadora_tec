@@ -1,17 +1,19 @@
+const { isStaff } = require("../lib/auth");
+const { sendError } = require("../lib/errors");
 // backend/controllers/seguimientoController.js
 const { pool } = require("../config/database");
 
 // 🔹 Obtener proyectos según el rol del usuario
 const obtenerProyectos = async (req, res) => {
   try {
-    const { id_usuario, id_rol } = req.query; // viene desde el frontend
+    const { id_usuario, id_rol } = req.user; // viene desde el frontend
 
     let sql = `
-      SELECT 
-        p.id_proyecto, 
-        p.nombre_proyecto, 
-        p.descripcion, 
-        p.estatus, 
+      SELECT
+        p.id_proyecto,
+        p.nombre_proyecto,
+        p.descripcion,
+        p.estatus,
         p.progreso,
         per.nombre AS responsable,
         per.apellido AS responsable_apellido
@@ -21,21 +23,21 @@ const obtenerProyectos = async (req, res) => {
     `;
 
     // 👇 Si el rol es emprendedor (2), solo muestra sus proyectos
-    if (id_rol == 2) {
+    if (!isStaff(req)) {
       sql += " WHERE p.id_usuario = ?";
     }
 
     sql += " ORDER BY p.id_proyecto DESC";
 
     const [rows] =
-      id_rol == 2
+      !isStaff(req)
         ? await pool.query(sql, [id_usuario])
         : await pool.query(sql);
 
     res.json(rows);
   } catch (error) {
-    console.error("Error al obtener proyectos:", error);
-    res.status(500).json({ mensaje: "Error al obtener proyectos" });
+
+    sendError(res, error);
   }
 };
 
@@ -52,8 +54,8 @@ const obtenerTareasPorProyecto = async (req, res) => {
     );
     res.json(rows);
   } catch (error) {
-    console.error("Error al obtener tareas:", error);
-    res.status(500).json({ mensaje: "Error al obtener tareas" });
+
+    sendError(res, error);
   }
 };
 
@@ -77,8 +79,8 @@ const crearTarea = async (req, res) => {
       mensaje: "Tarea creada correctamente",
     });
   } catch (error) {
-    console.error("Error al crear tarea:", error);
-    res.status(500).json({ mensaje: "Error al crear tarea" });
+
+    sendError(res, error);
   }
 };
 
@@ -100,29 +102,29 @@ const editarTarea = async (req, res) => {
 
     res.json({ mensaje: "Tarea actualizada correctamente" });
   } catch (error) {
-    console.error("Error al actualizar tarea:", error);
-    res.status(500).json({ mensaje: "Error al actualizar tarea" });
+
+    sendError(res, error);
   }
 };
 
 // 🔹 Eliminar tarea
 const eliminarTarea = async (req, res) => {
   const { id_tarea } = req.params;
-  console.log("ID recibido para eliminar:", id_tarea);
+
 
   try {
     const id = Number(id_tarea);
     const [result] = await pool.query("DELETE FROM tarea WHERE id_tarea = ?", [id]);
-    console.log(" Resultado MySQL:", result);
+
 
     if (result.affectedRows > 0) {
       res.json({ success: true, mensaje: "Tarea eliminada correctamente" });
     } else {
-      res.json({ success: false, mensaje: " No se encontró ninguna tarea con ese ID" });
+      res.status(404).json({ success: false, mensaje: "No se encontró ninguna tarea con ese ID" });
     }
   } catch (error) {
-    console.error("Error al eliminar tarea:", error);
-    res.status(500).json({ success: false, mensaje: "Error al eliminar tarea" });
+
+    sendError(res, error);
   }
 };
 

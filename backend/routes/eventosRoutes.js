@@ -1,12 +1,18 @@
 const express = require("express");
-const router = express.Router();
+const router = express.Router({ caseSensitive: true });
+const { integer } = require("../lib/validation");
+const { sendError } = require("../lib/errors");
+["id","id_persona","id_evento"].forEach(name => router.param(name, (req, res, next, value) => {
+  try { integer(value, name); next(); } catch (error) { sendError(res, error); }
+}));
+
 
 const {
     crearEvento, actualizarEvento, eliminarEvento, obtenerEventoPorId,
     obtenerEventos, buscarEventoPorNombre, obtenerCoordinadores,
     inscribirPersonaAEvento, obtenerEventosPorPersona, cancelarInscripcionAEvento,
     obtenerInscritosPorEvento // <--- ESTA ES LA NUEVA
-} = require("../controladores/eventosControlador.js"); 
+} = require("../controladores/eventosControlador.js");
 
 // Eventos
 router.get("/eventos/buscar", buscarEventoPorNombre);

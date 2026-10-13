@@ -391,11 +391,11 @@
       .main-container {
         flex-direction: column;
       }
-      
+
       .sidebar {
         width: 100%;
       }
-      
+
       .charts-grid {
         grid-template-columns: 1fr;
       }
@@ -407,28 +407,29 @@
         align-items: flex-start;
         gap: 15px;
       }
-      
+
       .stats-overview {
         grid-template-columns: 1fr;
       }
-      
+
       .charts-grid {
         grid-template-columns: 1fr;
       }
-      
+
       .chart-wrapper {
         height: 250px;
       }
-      
+
       .actions {
         flex-direction: column;
       }
-      
+
       .btn {
         justify-content: center;
       }
     }
   </style>
+  <script src="/js/form-tools.js"></script>
 </head>
 <body>
   <!-- ====== NAVBAR ====== -->
@@ -477,7 +478,7 @@
 
       <!-- Estadísticas rápidas -->
       <div class="stats-overview" id="statsOverview">
-        
+
         <div class="stat-card success">
           <div class="stat-value" id="proyectosActivos">0</div>
           <div class="stat-label">Proyectos Activos</div>
@@ -603,12 +604,12 @@
     async function cargarEstadisticas() {
       try {
         mostrarCargando();
-        
-        const API_URL = "http://localhost:3001/api/reportes/estadisticas";
-        const res = await fetch(API_URL);
+
+        const API_URL = "/api/reportes/estadisticas";
+        const res = await FormTools.fetch(API_URL);
         const data = await res.json();
 
-        console.log("Datos recibidos:", data);
+
 
         const sinDatos = !data || (
           (!data.barras || data.barras.length === 0) &&
@@ -629,7 +630,7 @@
 
         // Actualizar estadísticas rápidas
         actualizarStatsRapidas(data);
-        
+
         // Actualizar gráficas
         actualizarGraficas(data);
 
@@ -654,7 +655,7 @@
     // =========================
     function actualizarStatsRapidas(data) {
       // Estos valores deberían venir de tu API
-      console.log("TOTAL EMPRENDEDORES ===>", data.totalEmprendedores);
+
 
       // Por ahora usamos valores calculados de las gráficas
       //const totalProyectos = data.barras ? data.barras.reduce((a, b) => a + b, 0) : 0;
@@ -844,7 +845,7 @@
       e.preventDefault();
       window.location.href = rol === 'emprendedor' ? 'inicioE.html' : 'inicioC.html';
     });
-    
+
     document.getElementById('btnProyectos').addEventListener('click', (e) => {
       e.preventDefault();
       window.location.href = `proyectos.html?rol=${rol}`;

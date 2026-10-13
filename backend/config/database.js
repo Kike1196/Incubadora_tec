@@ -1,3 +1,5 @@
+
+
 const mysql = require("mysql2/promise");
 require("dotenv").config();
 
@@ -9,7 +11,8 @@ const pool = mysql.createPool({
   port: process.env.DB_PORT,
   waitForConnections: true,
   connectionLimit: 10,
-  queueLimit: 0
+  queueLimit: 0,
+  dateStrings: ["DATE", "DATETIME"]
 });
 
 // Función genérica para ejecutar queries

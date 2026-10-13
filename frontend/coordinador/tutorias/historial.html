@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Tutorías - Historial</title>
   <link rel="stylesheet" ../../css/tutorias/historial.css>
+  <script src="/js/form-tools.js"></script>
 </head>
 <body>
   <!-- ===== ENCABEZADO ===== -->
@@ -92,102 +93,14 @@
       <!-- LISTA DE TUTORÍAS -->
       <div class="tutorias">
         <h4>Tutorías Agendadas</h4>
-        <div class="lista">
-          <label class="item">
-            <input type="radio" name="tutoria" checked>
-            <div>
-              <strong>Hora X</strong><br>
-              <small>Nombre proyecto, nombre emprendedor</small>
-            </div>
-          </label>
-  
-          <label class="item">
-            <input type="radio" name="tutoria">
-            <div>
-              <strong>Hora X</strong><br>
-              <small>Nombre proyecto, nombre emprendedor</small>
-            </div>
-          </label>
-  
-          <label class="item">
-            <input type="radio" name="tutoria">
-            <div>
-              <strong>Hora X</strong><br>
-              <small>Nombre proyecto, nombre emprendedor</small>
-            </div>
-          </label>
-        </div>
-        </main>
-      </div>
-
-<script>
-    const monthInput = document.getElementById("mes");
-    const calendarBody = document.getElementById("calendar-body");
-
-    function generarCalendario(year, month) {
-        calendarBody.innerHTML = "";
-        const firstDay = new Date(year, month, 1).getDay();
-        const lastDate = new Date(year, month + 1, 0).getDate();
-        let date = 1;
-
-        for (let i = 0; i < 6; i++) {
-            const row = document.createElement("tr");
-            for (let j = 0; j < 7; j++) {
-                const cell = document.createElement("td");
-                if (i === 0 && j < firstDay) {
-                    cell.classList.add("empty");
-                    row.appendChild(cell);
-                } else if (date > lastDate) {
-                    cell.classList.add("empty");
-                    row.appendChild(cell);
-                } else {
-                    cell.textContent = date;
-                    cell.addEventListener("click", () => seleccionarFecha(cell));
-                    row.appendChild(cell);
-                    date++;
-                }
-            }
-            calendarBody.appendChild(row);
-        }
-    }
-
-    function seleccionarFecha(cell) {
-        document.querySelectorAll("td").forEach(td => td.classList.remove("selected"));
-        cell.classList.add("selected");
-    }
-
-    monthInput.addEventListener("change", () => {
-        const [year, month] = monthInput.value.split("-").map(Number);
-        generarCalendario(year, month - 1);
-    });
-
-    // Inicializar calendario al cargar
-    const [initYear, initMonth] = monthInput.value.split("-").map(Number);
-    generarCalendario(initYear, initMonth - 1);
-
-    // Cargar nombre desde localStorage
-const nombre_usuario_logueado = localStorage.getItem("usuario");
-
-if (!nombre_usuario_logueado) {
-    alert("Error: No se encontró nombre de usuario. Inicie sesión nuevamente.");
-    window.location.href = "/auth/login.html";
-} else {
-    document.getElementById("nombre-usuario").textContent = nombre_usuario_logueado;
-}
-
-// Botón cerrar sesión
-document.getElementById("btn-logout").addEventListener("click", () => {
-    localStorage.clear();
-    window.location.href = "/auth/login.html"; // volver al login fuera de /tutorias
-});
-
-</script>
+        <div class="lista">Cargando tutorías…
                 </div>
 
-        
+
       </div>
     </main>
   </div>
+<script src="/js/tutoring-history.js"></script>
 </body>
 </html>
 

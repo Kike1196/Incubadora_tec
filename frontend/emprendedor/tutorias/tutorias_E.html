@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tutorías </title>
     <link rel="stylesheet" ../../css/tutorias/tutorias.css>
+  <script src="/js/form-tools.js"></script>
 </head>
 
 <body>
@@ -98,10 +99,10 @@
 
                 <div class="form-section">
                     <input type="hidden" id="idTutoriaSeleccionada" value="">
-                    
+
                     <div class="form-group">
                         <label>Mi Proyecto</label>
-                        <select id="proyecto"> 
+                        <select id="proyecto">
                             <option value="">Seleccione su Proyecto</option>
                         </select>
                     </div>
@@ -117,14 +118,15 @@
 
                     <div class="form-group">
                         <label>Horas Disponibles</label>
-                        <select id="hora"><option>Hora</option></select>
+                        <select id="hora"><option value="">Hora inicial</option></select>
+<label for="horaFin">Hora final</label><select id="horaFin"><option value="">Hora final</option></select>
                     </div>
-                    
+
                     <!-- <p class="nota">Días marcados con 🟢 tienen tutor disponible.</p> -->
 
                     <div class="buttons">
                         <button class="btn registrar">Solicitar Asesoría</button>
-                        <button class="btn eliminar" disabled>Cancelar Asesoría </button> 
+                        <button class="btn eliminar" disabled>Cancelar Asesoría </button>
                     </div>
                 </div>
             </div>
@@ -146,7 +148,7 @@ function mostrarAlerta(msg, tipo = "ok") {
 /* ========== 1. CONFIGURACIÓN Y DECLARACIÓN DE ELEMENTOS ========== */
 /* ========================================================= */
 
-const API_URL = "http://localhost:3001/api/tutorias"; 
+const API_URL = "/api/tutorias";
 
 // Datos del Emprendedor logueado (CRÍTICO)
 const id_usuario_logueado = localStorage.getItem("id_usuario");
@@ -169,10 +171,11 @@ const diaSelect = document.getElementById("dia");
 const mesSelect = document.getElementById("mesSelect");
 const anioSelect = document.getElementById("anio");
 const horaSelect = document.getElementById("hora");
+const horaFinSelect = document.getElementById("horaFin");
 
 // Elementos y Data para el Listado de Tutorías
 const tutoriasBody = document.getElementById("tutorias-body");
-const idTutoriaInput = document.getElementById("idTutoriaSeleccionada"); 
+const idTutoriaInput = document.getElementById("idTutoriaSeleccionada");
 const btnEliminar = document.querySelector(".eliminar");
 const btnRegistrar = document.querySelector(".registrar");
 
@@ -184,18 +187,18 @@ let disponibilidades = []; // Tutorías disponibles por día/hora de los tutores
 
 async function cargarMisTutorias() {
     try {
-        const res = await fetch(`${API_URL}/tutorias/usuario/${id_usuario_logueado}`);
-        
+        const res = await FormTools.fetch(`${API_URL}/tutorias/usuario/${id_usuario_logueado}`);
+
         if (!res.ok) {
             console.error("Error al obtener mis tutorías. Status:", res.status);
             tutoriasBody.innerHTML = `<tr><td colspan='5'>Error al cargar las tutorías.</td></tr>`; // Colspan ahora es 5
-            return; 
+            return;
         }
 
-        const misTutorias = await res.json(); 
-        
+        const misTutorias = await res.json();
+
         tutoriasBody.innerHTML = ''; // Limpiar tabla
-        
+
         if (misTutorias.length === 0) {
             tutoriasBody.innerHTML = `<tr><td colspan='5'>Aún no tienes tutorías programadas.</td></tr>`; // Colspan ahora es 5
             return;
@@ -204,22 +207,22 @@ async function cargarMisTutorias() {
         misTutorias.forEach(t => {
             const tr = document.createElement("tr");
             tr.setAttribute("data-id", t.id_tutoria);
-            
+
             // Formatear fecha y hora
-            const fechaObj = new Date(t.fecha);
+            const fechaObj = FormTools.date(t.fecha);
             const fechaFormato = fechaObj.toLocaleDateString("es-ES", { year: 'numeric', month: '2-digit', day: '2-digit' });
-            const horaFormato = t.hora ? t.hora.substring(0, 5) : 'N/A'; // HH:MM
+            const horaFormato = t.hora_inicio ? t.hora_inicio.substring(0, 5) : 'N/A'; // HH:MM
 
             tr.innerHTML = `
-                <td>${t.id_tutoria}</td>
-                <td>${t.nombre_tutor}</td> <td>${t.nombre_proyecto}</td>
-                <td>${fechaFormato}</td>
-                <td>${horaFormato}</td>
+                <td>${FormTools.escapeHtml(t.id_tutoria)}</td>
+                <td>${FormTools.escapeHtml(t.nombre_tutor)}</td> <td>${FormTools.escapeHtml(t.nombre_proyecto)}</td>
+                <td>${FormTools.escapeHtml(fechaFormato)}</td>
+                <td>${FormTools.escapeHtml(horaFormato)}</td>
             `; // ¡Eliminamos la columna del botón de Cancelar!
 
             // Añadir evento click para seleccionar la tutoría
             tr.addEventListener("click", () => seleccionarTutoria(t));
-            
+
             tutoriasBody.appendChild(tr);
         });
 
@@ -231,8 +234,8 @@ async function cargarMisTutorias() {
 
 function seleccionarTutoria(tutoria) {
     // 1. Guardar el ID de la tutoría para la cancelación
-    idTutoriaInput.value = tutoria.id_tutoria; 
-    
+    idTutoriaInput.value = tutoria.id_tutoria;
+
     // 2. Resaltar la fila seleccionada
     document.querySelectorAll(".tutorias-table tr").forEach(row => row.classList.remove("selected"));
     const filaSeleccionada = document.querySelector(`[data-id="${tutoria.id_tutoria}"]`);
@@ -241,23 +244,23 @@ function seleccionarTutoria(tutoria) {
     // 3. Habilitar botón de Cancelar
     btnEliminar.disabled = false;
     btnEliminar.textContent = `Cancelar Tutoría #${tutoria.id_tutoria}`;
-    
+
     // 4. Deshabilitar los inputs del formulario de REGISTRO si hay una tutoría seleccionada
     proyectoSelect.disabled = true;
     horaSelect.disabled = true;
 
     // 5. Opcional: Deseleccionar cualquier día en el calendario para evitar confusión
-    document.querySelectorAll("td").forEach(td => td.classList.remove("selected")); 
-    
+    document.querySelectorAll("td").forEach(td => td.classList.remove("selected"));
+
     // 6. Opcional: Llenar los campos de fecha en el formulario para mostrar la tutoría seleccionada (aunque están deshabilitados)
-    const fechaObj = new Date(tutoria.fecha);
+    const fechaObj = FormTools.date(tutoria.fecha);
     const day = fechaObj.getDate();
     const month = fechaObj.getMonth() + 1; // getMonth es 0-index
     const year = fechaObj.getFullYear();
-    
+
     // Usamos la función de autocompletar para llenar los selects y la hora
-    autocompletarFecha(year, month, day); 
-    horaSelect.value = tutoria.hora.substring(0,5); // Seleccionar la hora de la tutoría
+    autocompletarFecha(year, month, day);
+    horaSelect.value = tutoria.hora_inicio.substring(0,5); // Seleccionar la hora de la tutoría
 
     // Asegurarse de que el botón de registro esté deshabilitado si se seleccionó una tutoría
     btnRegistrar.disabled = true;
@@ -265,22 +268,23 @@ function seleccionarTutoria(tutoria) {
 
 function limpiarFormularioRegistro() {
     // Limpiar campos de fecha/hora/proyecto
+    horaFinSelect.replaceChildren(new Option("Hora final", ""));
     proyectoSelect.value = "";
     diaSelect.value = "";
     mesSelect.value = "";
     anioSelect.value = "";
     horaSelect.innerHTML = "<option>Hora</option>";
-    
+
     // Habilitar campos de registro
     proyectoSelect.disabled = false;
     horaSelect.disabled = false;
     btnRegistrar.disabled = false; // Habilitar registro
-    
+
     // Deshabilitar botón de Cancelar y limpiar ID
     btnEliminar.disabled = true;
     btnEliminar.textContent = "Cancelar Tutoría Seleccionada";
     idTutoriaInput.value = "";
-    
+
     // Limpiar estilos
     document.querySelectorAll(".tutorias-table tr").forEach(row => row.classList.remove("selected"));
     document.querySelectorAll("td").forEach(td => td.classList.remove("selected")); // Deseleccionar calendario
@@ -378,7 +382,7 @@ function seleccionarFecha(cell) {
     // estilo seleccionado
     document.querySelectorAll("td").forEach(td => td.classList.remove("selected"));
     cell.classList.add("selected");
-    
+
     // Limpiar selección de tutoría para pasar a registro
     limpiarFormularioRegistro();
     btnEliminar.disabled = true;
@@ -402,9 +406,10 @@ function seleccionarFecha(cell) {
 
 function autocompletarFecha(year, month, day) {
     // set en selects (value con ceros)
-    diaSelect.value = String(day).padStart(2,'0');
     mesSelect.value = String(month).padStart(2,'0');
     anioSelect.value = String(year);
+    actualizarDias();
+    diaSelect.value = String(day).padStart(2,'0');
 
     // buscar disponibilidades para ese día de la semana
     const fechaObj = new Date(year, month - 1, day);
@@ -415,8 +420,15 @@ function autocompletarFecha(year, month, day) {
 
     const horas = disponibilidades
         .filter(d => d.dia && d.dia.toLowerCase() === nombreDia.toLowerCase())
-        .map(d => d.hora ? d.hora.substring(0,5) : null)
-        .filter(Boolean);
+        .flatMap(d => {
+            const values = [];
+            const [h, m] = d.hora_inicio.split(":").map(Number);
+            const [eh, em] = d.hora_fin.split(":").map(Number);
+            for (let minute = h * 60 + m; minute < eh * 60 + em; minute += 60) {
+                values.push(String(Math.floor(minute / 60)).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0"));
+            }
+            return values;
+        });
 
     // eliminar duplicados y ordenar
     const horasUnicas = [...new Set(horas)].sort();
@@ -436,7 +448,7 @@ function obtenerNombreDiaNormalizado(fechaISO) {
     return nombreDia
         .toLowerCase()
         .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, ""); 
+        .replace(/[\u0300-\u036f]/g, "");
 }
 
 // ==========================================================
@@ -444,11 +456,14 @@ function obtenerNombreDiaNormalizado(fechaISO) {
 /* ========== CARGAR DATOS DEL BACKEND (Disponibilidad y Proyectos) ========== */
 async function cargarDisponibilidad() {
     try {
-        const res = await fetch(`${API_URL}/disponibilidad`);
+        const res = await FormTools.fetch(`${API_URL}/disponibilidad`);
         disponibilidades = await res.json(); // [{id_usuario,dia,hora}, ...]
         // Regenerar calendario con el mes actual seleccionado
         const [y, m] = monthInput.value.split("-").map(Number);
         generarCalendario(y, m - 1);
+        if (diaSelect.value && mesSelect.value && anioSelect.value) {
+            autocompletarFecha(Number(anioSelect.value), Number(mesSelect.value), Number(diaSelect.value));
+        }
     } catch (err) {
         console.error("Error cargar disponibilidad:", err);
     }
@@ -457,7 +472,7 @@ async function cargarDisponibilidad() {
 async function cargarProyectosEmprendedor() {
     try {
         // Carga los proyectos del emprendedor logueado
-        const res = await fetch(`${API_URL}/proyectos/${id_usuario_logueado}`);
+        const res = await FormTools.fetch(`${API_URL}/proyectos/${id_usuario_logueado}`);
         const data = await res.json(); // [{id_proyecto, nombre_proyecto}, ...]
         proyectoSelect.innerHTML = `<option value="">Seleccione su Proyecto</option>`;
         data.forEach(p => {
@@ -474,21 +489,24 @@ async function cargarProyectosEmprendedor() {
 
 /* ========== OBTENER TUTOR SEGÚN FECHA/HORA (COPIADO) ========== */
 async function obtenerTutorSegunHorario(fechaISO, horaHHMM) {
-    const nombreDiaNormalizado = obtenerNombreDiaNormalizado(fechaISO); 
-    const horaCorta = horaHHMM.substring(0, 5);
-
-    const encontrado = disponibilidades.find(d => {
-        const diaDBNormalizado = d.dia 
-            ? d.dia.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") 
-            : null;
-            
-        return diaDBNormalizado === nombreDiaNormalizado &&
-                d.hora &&
-                d.hora.substring(0, 5) === horaCorta;
-    });
-
-    return encontrado ? encontrado.id_usuario : null; // id_usuario del tutor
+  const day = obtenerNombreDiaNormalizado(fechaISO);
+  const found = disponibilidades.find(d => d.dia.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") === day && d.hora_inicio.slice(0,5) <= horaHHMM && d.hora_fin.slice(0,5) >= horaFinSelect.value);
+  return found?.id_usuario || null;
 }
+horaSelect.addEventListener("change", () => {
+  horaFinSelect.replaceChildren(new Option("Hora final", ""));
+  const date = anioSelect.value + "-" + mesSelect.value + "-" + diaSelect.value;
+  const day = obtenerNombreDiaNormalizado(date);
+  const limits = disponibilidades.filter(d => d.dia.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") === day && d.hora_inicio.slice(0,5) <= horaSelect.value && d.hora_fin.slice(0,5) > horaSelect.value);
+  const ends = new Set();
+  for (const d of limits) {
+    const [h,m] = horaSelect.value.split(":").map(Number);
+    const [eh,em] = d.hora_fin.split(":").map(Number);
+    for (let minute=h*60+m+60; minute<=eh*60+em; minute+=60) ends.add(String(Math.floor(minute/60)).padStart(2,"0")+":"+String(minute%60).padStart(2,"0"));
+    ends.add(d.hora_fin.slice(0,5));
+  }
+  for (const value of [...ends].sort()) horaFinSelect.add(new Option(value,value));
+});
 
 
 /* ========================================================= */
@@ -503,15 +521,15 @@ btnRegistrar.addEventListener("click", async () => {
     const dia = diaSelect.value;
     const mes = mesSelect.value;
     const anio = anioSelect.value;
-    const hora = horaSelect.value; 
+    const hora = horaSelect.value;
 
-    if (!id_proyecto || !dia || !mes || !anio || !hora) {
+    if (!id_proyecto || !dia || !mes || !anio || !hora || !horaFinSelect.value) {
         return mostrarAlerta("Faltan datos: selecciona tu proyecto y una fecha/hora disponible del calendario.", "error");
     }
 
     const fecha = `${anio}-${mes}-${dia}`;
     const id_tutor = await obtenerTutorSegunHorario(fecha, hora);
-    
+
     if (!id_tutor) {
         return mostrarAlerta("No se encontró un tutor disponible en ese horario. Por favor, selecciona un día 🟢 y una hora de la lista.", "error");
     }
@@ -520,7 +538,7 @@ btnRegistrar.addEventListener("click", async () => {
 
     try {
         // Usar la misma ruta POST que el coordinador, pero con los datos del emprendedor
-        const res = await fetch(`${API_URL}/registrar`, {
+        const res = await FormTools.fetch(`${API_URL}/registrar`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -528,7 +546,8 @@ btnRegistrar.addEventListener("click", async () => {
                 id_tutor: Number(id_tutor),
                 id_proyecto: Number(id_proyecto),
                 fecha,
-                hora: horaEnviar
+                hora_inicio: horaEnviar,
+                hora_fin: horaFinSelect.value + ":00"
             })
         });
 
@@ -551,7 +570,7 @@ btnRegistrar.addEventListener("click", async () => {
 
 /* ========== BOTÓN CANCELAR TUTORÍA (ELIMINAR) ======== */
 btnEliminar.addEventListener("click", async () => {
-    const id_tutoria_seleccionada = idTutoriaInput.value; 
+    const id_tutoria_seleccionada = idTutoriaInput.value;
     confirmarYCancelarTutoria(id_tutoria_seleccionada);
 });
 
@@ -560,13 +579,14 @@ async function confirmarYCancelarTutoria(id_tutoria) {
         return mostrarAlerta("Debe seleccionar una tutoría de su lista para cancelar.", "error");
     }
 
+    if (!confirm("¿Deseas cancelar esta tutoría?")) return;
     //if (!confirm(`¿Estás seguro de que quieres CANCELAR la tutoría seleccionada (ID: ${id_tutoria})?`)) {
        // return;
     //}
-    
+
     try {
         // Usar la misma ruta DELETE que el coordinador
-        const res = await fetch(`${API_URL}/registrar`, {
+        const res = await FormTools.fetch(`${API_URL}/registrar`, {
             method: "DELETE",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -605,7 +625,7 @@ monthInput.addEventListener("change", () => {
         cargarDisponibilidad(),
         cargarMisTutorias() // Cargar mis tutorías
     ]);
-    
+
     // Inicialización de la fecha de los selects
     const [y, m] = monthInput.value.split("-").map(Number);
     mesSelect.value = String(m).padStart(2,'0');
@@ -615,7 +635,7 @@ monthInput.addEventListener("change", () => {
 // Botón cerrar sesión
 document.getElementById("btn-logout").addEventListener("click", () => {
     localStorage.clear();
-    window.location.href = "/auth/login.html";  
+    window.location.href = "/auth/login.html";
 });
 
 

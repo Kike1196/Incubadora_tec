@@ -23,6 +23,7 @@
         }
 
     </style>
+  <script src="/js/form-tools.js"></script>
 </head>
 
 <body>
@@ -191,7 +192,7 @@
 
         // Variables principales
 
-        const API_URL = "http://localhost:3001/api/tutorias";
+        const API_URL = "/api/tutorias";
 
         const monthInput = document.getElementById("mes");
         const calendarBody = document.getElementById("calendar-body");
@@ -216,7 +217,7 @@
         async function cargarEmprendedores() {
             emprendedorSelect.innerHTML = `<option value="">Seleccione Emprendedor</option>`;
             try {
-                const res = await fetch(`${API_URL}/emprendedores`);
+                const res = await FormTools.fetch(`${API_URL}/emprendedores`);
                 const data = await res.json();
                 data.forEach(e => {
                     const op = document.createElement("option");
@@ -232,7 +233,7 @@
             if (!id_emprendedor) return;
 
             try {
-                const res = await fetch(`${API_URL}/proyectos/${id_emprendedor}`);
+                const res = await FormTools.fetch(`${API_URL}/proyectos/${id_emprendedor}`);
                 const data = await res.json();
                 data.forEach(p => {
                     const op = document.createElement("option");
@@ -246,7 +247,7 @@
         async function cargarTutores() {
             tutorSelect.innerHTML = `<option value="">Seleccione Tutor</option>`;
             try {
-                const res = await fetch(`${API_URL}/tutores`);
+                const res = await FormTools.fetch(`${API_URL}/tutores`);
                 const data = await res.json();
                 data.forEach(t => {
                     const op = document.createElement("option");
@@ -259,7 +260,7 @@
 
         async function cargarDisponibilidades() {
             try {
-                const res = await fetch(`${API_URL}/disponibilidad`);
+                const res = await FormTools.fetch(`${API_URL}/disponibilidad`);
                 disponibilidades = await res.json();
             } catch (err) { console.error("Error al cargar disponibilidad:", err); }
         }
@@ -277,25 +278,15 @@
 
         // Genera opciones de hora dentro de un rango de 1 hora
         function generarOpcionesHora(minHour, maxHour, currentStart) {
-            const options = [];
-             for (let h = 8; h <= 17; h++) {
-                const hourStr = String(h).padStart(2, '0') + ':00';
-        
-        // Lógica para generar opciones de HORA INICIO
-        if (!currentStart) {
-            if (hourStr >= minHour && hourStr < maxHour) {
-                options.push(hourStr);
-            }
-        }
-
-        // Lógica para generar opciones de HORA FIN
-        else {
-            if (hourStr > currentStart && hourStr <= maxHour) {
-                options.push(hourStr);
-            }
-        }
-    }
-    return options;
+  const [h,m] = minHour.split(":").map(Number);
+  const [eh,em] = maxHour.split(":").map(Number);
+  const options = [];
+  for (let minute=h*60+m; minute<=eh*60+em; minute+=60) {
+    const value=String(Math.floor(minute/60)).padStart(2,"0")+":"+String(minute%60).padStart(2,"0");
+    if (currentStart ? value>currentStart && value<=maxHour : value<maxHour) options.push(value);
+  }
+  if (currentStart && maxHour>currentStart && !options.includes(maxHour)) options.push(maxHour);
+  return options;
 }
 
 function cargarHorasDisponibles() {
@@ -329,10 +320,10 @@ function cargarHorasDisponibles() {
     const disponibilidad = dispDia[0];
     const hora_min = disponibilidad.hora_inicio.substring(0, 5);
     const hora_max = disponibilidad.hora_fin.substring(0, 5);
-    
+
     // Generar horas de inicio basadas en el rango del tutor
-    const horasInicio = generarOpcionesHora(hora_min, hora_max, null);
-    
+    const horasInicio = [...new Set(dispDia.flatMap(d => generarOpcionesHora(d.hora_inicio.slice(0,5), d.hora_fin.slice(0,5), null)))].sort();
+
     // Rellenar Hora Inicio
     horasInicio.forEach(h => {
         const op = document.createElement("option");
@@ -340,7 +331,7 @@ function cargarHorasDisponibles() {
         op.textContent = h;
         horaInicioSelect.appendChild(op);
     });
-    
+
     // Evento para actualizar Hora Fin cuando se selecciona Hora Inicio
     horaInicioSelect.onchange = () => {
         horaFinSelect.innerHTML = `<option value="">Seleccionar Hora Fin</option>`;
@@ -348,8 +339,8 @@ function cargarHorasDisponibles() {
         if (!start) return;
 
         // Generar horas de fin que sean mayores a la hora de inicio seleccionada y dentro del rango máximo
-        const horasFin = generarOpcionesHora(hora_min, hora_max, start);
-        
+        const horasFin = [...new Set(dispDia.filter(d => d.hora_inicio.slice(0,5) <= start && d.hora_fin.slice(0,5) > start).flatMap(d => generarOpcionesHora(d.hora_inicio.slice(0,5), d.hora_fin.slice(0,5), start)))].sort();
+
         // Rellenar Hora Fin
         horasFin.forEach(h => {
             const op = document.createElement("option");
@@ -357,7 +348,7 @@ function cargarHorasDisponibles() {
             op.textContent = h;
             horaFinSelect.appendChild(op);
         });
-        
+
         // Si hay una hora de fin preseleccionada, intenta seleccionarla
         if (horaFinSelect.dataset.preselect) {
             horaFinSelect.value = horaFinSelect.dataset.preselect;
@@ -485,7 +476,7 @@ function cargarHorasDisponibles() {
     // Asegurar que day es número limpio
     const diaNumero = Number(String(day).trim());
 
-    console.log("Día recibido:", diaNumero);
+
 
     if (isNaN(diaNumero)) {
         console.error("El día seleccionado NO es un número válido:", day);
@@ -511,11 +502,11 @@ function cargarHorasDisponibles() {
     // Recargar el select de días
     actualizarDias();
 
-    // Intentar seleccionar el día 
+    // Intentar seleccionar el día
     const diaFormateado = String(diaNumero).padStart(2, '0');
     diaSelect.value = diaFormateado;
 
-    console.log("Intentando seleccionar:", diaFormateado);
+
 
     // Verificar si se selecciono
     if (diaSelect.value !== diaFormateado) {
@@ -527,16 +518,16 @@ function cargarHorasDisponibles() {
 }
 
 
-        
+
         monthInput.addEventListener("change", () => {
             const [y, m] = monthInput.value.split("-").map(Number);
             generarCalendario(y, m - 1);
         });
-        
+
         // Carga de listado de tutorias
         async function cargarTutoriasListado() {
             try {
-                const res = await fetch(`${API_URL}/tutorias-listado`);
+                const res = await FormTools.fetch(`${API_URL}/tutorias-listado`);
                 if (!res.ok) return;
 
                 listaTutorias = await res.json();
@@ -546,7 +537,7 @@ function cargarHorasDisponibles() {
                     const tr = document.createElement("tr");
                     tr.setAttribute("data-id", t.id_tutoria);
 
-                    const fechaObj = new Date(t.fecha);
+                    const fechaObj = FormTools.date(t.fecha);
                     const fechaFormato = fechaObj.toLocaleDateString("es-ES", {
                         year: 'numeric',
                         month: '2-digit',
@@ -558,12 +549,12 @@ function cargarHorasDisponibles() {
                     const horaFinFormato = t.hora_fin ? t.hora_fin.substring(0, 5) : "N/A";
 
                     tr.innerHTML = `
-                        <td>${t.id_tutoria}</td>
-                        <td>${t.nombre_emprendedor}</td>
-                        <td>${t.nombre_proyecto}</td>
-                        <td>${fechaFormato}</td>
-                        <td>${horaInicioFormato}</td>
-                        <td>${horaFinFormato}</td>
+                        <td>${FormTools.escapeHtml(t.id_tutoria)}</td>
+                        <td>${FormTools.escapeHtml(t.nombre_emprendedor)}</td>
+                        <td>${FormTools.escapeHtml(t.nombre_proyecto)}</td>
+                        <td>${FormTools.escapeHtml(fechaFormato)}</td>
+                        <td>${FormTools.escapeHtml(horaInicioFormato)}</td>
+                        <td>${FormTools.escapeHtml(horaFinFormato)}</td>
                     `;
 
                     tr.addEventListener("click", () => autocompletarFormulario(t));
@@ -594,7 +585,7 @@ function cargarHorasDisponibles() {
     tutorSelect.value = t.id_tutor;
 
     // Cargar Fecha
-    const fechaObj = new Date(t.fecha);
+    const fechaObj = FormTools.date(t.fecha);
     const day = String(fechaObj.getUTCDate()).padStart(2, '0');
     const month = String(fechaObj.getUTCMonth() + 1).padStart(2, '0');
     const year = fechaObj.getUTCFullYear();
@@ -611,7 +602,7 @@ function cargarHorasDisponibles() {
     horaInicioSelect.dataset.preselect = hora_inicio_pre;
     horaFinSelect.dataset.preselect = hora_fin_pre;
 
-    cargarHorasDisponibles(); 
+    cargarHorasDisponibles();
 }
 
         //Botones de accion
@@ -640,7 +631,7 @@ function cargarHorasDisponibles() {
             if (!id_usuario || !id_tutor || !id_proyecto || !anioSelect.value || !mesSelect.value || !diaSelect.value || !hora_inicio || !hora_fin)
                 return mostrarAlerta("Todos los campos son obligatorios", "error");
 
-            const res = await fetch(`${API_URL}/registrar`, {
+            const res = await FormTools.fetch(`${API_URL}/registrar`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -676,7 +667,7 @@ function cargarHorasDisponibles() {
                 return mostrarAlerta("Todos los campos son obligatorios", "error");
 
 
-            const res = await fetch(`${API_URL}/registrar`, { // Usando el PUT de /registrar
+            const res = await FormTools.fetch(`${API_URL}/registrar`, { // Usando el PUT de /registrar
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -706,7 +697,7 @@ function cargarHorasDisponibles() {
 
             if (!confirm("¿Está seguro de que desea eliminar esta tutoría?")) return;
 
-            const res = await fetch(`${API_URL}/registrar`, { // Usando el DELETE de /registrar
+            const res = await FormTools.fetch(`${API_URL}/registrar`, { // Usando el DELETE de /registrar
                 method: "DELETE",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ id_tutoria })

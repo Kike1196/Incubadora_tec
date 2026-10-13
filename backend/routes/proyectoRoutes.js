@@ -3,7 +3,13 @@ console.log("Cargando proyectoRoutes...");
 
 const proyectoController = require("../controladores/proyectoController"); // IMPORTA TODO EL CONTROLADOR
 
-const router = express.Router();
+const router = express.Router({ caseSensitive: true });
+const { integer } = require("../lib/validation");
+const { sendError } = require("../lib/errors");
+["id","id_usuario"].forEach(name => router.param(name, (req, res, next, value) => {
+  try { integer(value, name); next(); } catch (error) { sendError(res, error); }
+}));
+
 
 router.get("/usuarios", proyectoController.obtenerUsuarios);
 router.get("/proyectos", proyectoController.obtenerProyectos);

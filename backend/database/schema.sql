@@ -81,8 +81,8 @@ CREATE TABLE IF NOT EXISTS usuarios (
   id_persona       INT NOT NULL,
   id_rol           INT NOT NULL,
   id_especialidad  INT NULL,
-  -- 'contrasena' se guarda hoy en texto plano (ver recomendaciones).
-  -- Se amplía a 255 para poder migrar a hash bcrypt sin romper el esquema.
+  -- Hash scrypt; las cuentas antiguas se migran al iniciar sesión.
+  -- Longitud suficiente para almacenar el hash con salt.
   contrasena       VARCHAR(255) NOT NULL,
   CONSTRAINT fk_usuarios_persona FOREIGN KEY (id_persona)
     REFERENCES persona(id_persona) ON DELETE CASCADE,
@@ -108,8 +108,7 @@ CREATE TABLE IF NOT EXISTS proyecto (
   fecha_inicio      DATE NOT NULL,
   estatus           VARCHAR(30) NOT NULL DEFAULT 'Pendiente',
   -- Se define como INT (0-100), NO como texto '0%'.
-  -- El controlador actual inserta '0%' como string: es un bug a corregir,
-  -- ver GUIA_DESPLIEGUE_Y_MEJORAS.md, sección "Bugs".
+  -- Los controladores guardan y validan valores enteros; no cadenas con '%'.
   progreso          TINYINT UNSIGNED NOT NULL DEFAULT 0,
   CONSTRAINT fk_proyecto_usuario FOREIGN KEY (id_usuario)
     REFERENCES usuarios(id_usuario) ON DELETE CASCADE,
@@ -236,3 +235,11 @@ INSERT IGNORE INTO rol (id_rol, nombre_rol, permisos) VALUES
   (1, 'Administrador', 'total'),
   (2, 'Emprendedor', 'basico'),
   (3, 'Coordinador', 'gestion');
+CREATE TABLE IF NOT EXISTS sesiones (
+  token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+  id_usuario INT NOT NULL,
+  expira DATETIME NOT NULL,
+  INDEX idx_sesiones_expira (expira),
+  CONSTRAINT fk_sesiones_usuario FOREIGN KEY (id_usuario)
+    REFERENCES usuarios(id_usuario) ON DELETE CASCADE
+) ENGINE=InnoDB;

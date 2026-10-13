@@ -1,13 +1,15 @@
+const { sendError } = require("../lib/errors");
+const { isStaff } = require("../lib/auth");
 const ExcelJS = require("exceljs");
 const { query, pool } = require("../config/database");
 
-// Obtener avances por proyecto específico 
+// Obtener avances por proyecto específico
 const getAvancesPorProyecto = async (req, res) => {
     try {
         const { nombreProyecto } = req.query;
 
         const proyectoQuery = `
-            SELECT p.id_proyecto, p.nombre_proyecto, p.fecha_inicio, 
+            SELECT p.id_proyecto, p.nombre_proyecto, p.fecha_inicio,
                    p.estatus, p.progreso, p.descripcion,
                    per.nombre as nombre_emprendedor, per.apellido,
                    u.id_usuario
@@ -25,7 +27,7 @@ const getAvancesPorProyecto = async (req, res) => {
         `;
 
         const tareasQuery = `
-            SELECT t.id_tarea, t.nombre_tarea, t.descripcion_tarea, 
+            SELECT t.id_tarea, t.nombre_tarea, t.descripcion_tarea,
                    t.estatus, t.fecha_creacion
             FROM tarea t
             WHERE t.id_proyecto = ?
@@ -56,11 +58,8 @@ const getAvancesPorProyecto = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Error en getAvancesPorProyecto:", error);
-        res.status(500).json({
-            success: false,
-            message: "Error interno del servidor"
-        });
+
+        sendError(res, error);
     }
 };
 
@@ -70,7 +69,7 @@ const getAvancesPorProyecto = async (req, res) => {
 const getProyectosCoordinador = async (req, res) => {
     try {
         const proyectosQuery = `
-            SELECT p.id_proyecto, p.nombre_proyecto, p.estatus, 
+            SELECT p.id_proyecto, p.nombre_proyecto, p.estatus,
                    p.progreso, p.fecha_inicio,
                    per.nombre, per.apellido
             FROM proyecto p
@@ -79,7 +78,7 @@ const getProyectosCoordinador = async (req, res) => {
             ORDER BY p.fecha_inicio DESC
         `;
 
-        const [proyectos] = await query(proyectosQuery);
+        const proyectos = await query(proyectosQuery);
 
         res.json({
             success: true,
@@ -87,11 +86,8 @@ const getProyectosCoordinador = async (req, res) => {
         });
 
     } catch (error) {
-        console.error('Error en getProyectosCoordinador:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error interno del servidor'
-        });
+
+        sendError(res, error);
     }
 };
 
@@ -99,8 +95,8 @@ const getProyectosCoordinador = async (req, res) => {
 const agregarComentarioAvance = async (req, res) => {
     try {
         const { id_proyecto, comentario ,id_usuario} = req.body;
-        console.log("👉 BODY RECIBIDO:", req.body);
-           
+
+
         if (!id_proyecto || !comentario || !id_usuario) {
       return res.status(400).json({
         success: false,
@@ -125,18 +121,15 @@ const agregarComentarioAvance = async (req, res) => {
         });
 
     } catch (error) {
-        console.error('Error en agregarComentarioAvance:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error al agregar comentario'
-        });
+
+        sendError(res, error);
     }
 };
 
 // Actualizar progreso del proyecto
 const actualizarProgresoProyecto = async (req, res) => {
     try {
-        const { id_proyecto } = req.params;
+        const id_proyecto = req.body.id_proyecto;
         const { progreso } = req.body;
 
 
@@ -148,11 +141,11 @@ const actualizarProgresoProyecto = async (req, res) => {
         }
 
         const updateQuery = `
-            UPDATE proyecto 
-            SET progreso = ?, 
+            UPDATE proyecto
+            SET progreso = ?,
             estatus = CASE
                 WHEN ? = 100 THEN 'Finalizado'
-                WHEN ? > 0 THEN 'En curso' 
+                WHEN ? > 0 THEN 'En curso'
                 ELSE 'Pendiente'
             END
             WHERE id_proyecto = ?
@@ -166,11 +159,8 @@ const actualizarProgresoProyecto = async (req, res) => {
         });
 
     } catch (error) {
-        console.error('Error en actualizarProgresoProyecto:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error al actualizar progreso'
-        });
+
+        sendError(res, error);
     }
 };
 
@@ -179,7 +169,7 @@ const actualizarProgresoProyecto = async (req, res) => {
 // Generar reporte Excel
 const generarReporteExcel = async (req, res) => {
     try {
-        const idProyecto = req.params.id_proyecto;
+        const idProyecto = req.params.id_proyecto || req.params.id;
 
         // 1. Traer datos del proyecto
         const proyecto = await query(
@@ -209,7 +199,7 @@ const generarReporteExcel = async (req, res) => {
         // TÍTULO
         sheet.addRow([`Reporte del proyecto: ${proyecto[0].nombre_proyecto}`]);
         sheet.addRow([]);
-        
+
         // DATOS DEL PROYECTO
         sheet.addRow(["Estado", proyecto[0].estatus]);
         sheet.addRow(["Progreso", proyecto[0].progreso + "%"]);
@@ -238,15 +228,15 @@ const generarReporteExcel = async (req, res) => {
         res.end();
 
     } catch (error) {
-        console.error("Error al generar Excel:", error);
-        res.status(500).json({ success: false, message: "Error interno al generar el reporte" });
+
+        sendError(res, error);
     }
 };
 
 const getReporteEmprendedores = async (req, res) => {
     try {
         const sql = `
-            SELECT 
+            SELECT
         per.id_persona,
     per.nombre,
     per.apellido,
@@ -278,7 +268,7 @@ const getReporteEmprendedores = async (req, res) => {
 FROM persona per
 INNER JOIN usuarios u ON per.id_persona = u.id_persona
 LEFT JOIN especialidad e ON u.id_especialidad = e.id_especialidad
-WHERE u.id_rol = 2  
+WHERE u.id_rol = 2
 ORDER BY per.fecha_registro DESC
 
         `;
@@ -291,11 +281,8 @@ ORDER BY per.fecha_registro DESC
         });
 
     } catch (error) {
-        console.error("Error en getReporteEmprendedores:", error);
-        res.status(500).json({
-            success: false,
-            message: "Error interno del servidor"
-        });
+
+        sendError(res, error);
     }
 };
 
@@ -303,20 +290,20 @@ ORDER BY per.fecha_registro DESC
  const getReporteProyectos = async (req, res) => {
     try {
         const sql = `
-            SELECT 
+            SELECT
         per.id_proyecto,
     per.nombre_proyecto,
     per.fecha_inicio,
     per.estatus,
     per.progreso,
-    
+
     e.nombre as nombre,
     e.apellido as apellido,
     u.id_usuario
 FROM proyecto per
 JOIN usuarios u ON u.id_usuario = per.id_usuario
 LEFT JOIN persona e ON u.id_persona = e.id_persona
-WHERE u.id_rol = 2  
+WHERE u.id_rol = 2
 ORDER BY per.nombre_proyecto DESC
 
     `;
@@ -329,11 +316,8 @@ ORDER BY per.nombre_proyecto DESC
         });
 
     } catch (error) {
-        console.error("Error en getReporteProyectos:", error);
-        res.status(500).json({
-            success: false,
-            message: "Error interno del servidor"
-        });
+
+        sendError(res, error);
     }
 };
 
@@ -342,7 +326,7 @@ ORDER BY per.nombre_proyecto DESC
 const getEstadisticas = async (req, res) => {
   try {
     const barrasQuery = `
-      SELECT 
+      SELECT
         MONTH(fecha_inicio) AS mes,
         COUNT(*) AS total
       FROM proyecto
@@ -352,7 +336,7 @@ const getEstadisticas = async (req, res) => {
     `;
 
     const pieQuery = `
-      SELECT 
+      SELECT
         estatus,
         COUNT(*) AS total
       FROM proyecto
@@ -360,7 +344,7 @@ const getEstadisticas = async (req, res) => {
     `;
 
     const horizontalQuery = `
-      SELECT 
+      SELECT
         e.nombre_especialidad AS especialidad,
         COUNT(p.id_proyecto) AS total
       FROM proyecto p
@@ -370,7 +354,7 @@ const getEstadisticas = async (req, res) => {
       GROUP BY e.nombre_especialidad
       ORDER BY total DESC;
     `;
-    
+
     const totalEmprendedoresQuery = `
         SELECT COUNT(*) AS total
         FROM usuarios u
@@ -384,8 +368,8 @@ const getEstadisticas = async (req, res) => {
     const horizontal = await query(horizontalQuery);
     const totalEmprendedores = await query(totalEmprendedoresQuery);
 
-    console.log("DEBUG PIE ===>", pie);
-    console.log("DEBUG horizontal ===>", horizontal);
+
+
 
     // === FORZAR A ARREGLO SI ES OBJETO ÚNICO ===
     const barrasArray = Array.isArray(barras) ? barras : [barras];
@@ -408,7 +392,7 @@ const getEstadisticas = async (req, res) => {
     // HORIZONTAL
     const horizontalLabels = horizontalArray.map(x => x.especialidad);
     const horizontalData = horizontalArray.map(x => x.total);
- 
+
 
     //const totalEmprendedores = totalEmprendedoresResult.total || 0;
 
@@ -422,8 +406,8 @@ const getEstadisticas = async (req, res) => {
     });
 
   } catch (err) {
-    console.error("ERROR en estadísticas:", err);
-    res.status(500).json({ error: "Error obteniendo estadísticas" });
+
+    sendError(res, err);
   }
 };
 
@@ -444,9 +428,9 @@ const buscarProyectoPorNombre = async (req, res) => {
     `;
     const params = [`%${nombre}%`];
 
-    if (id_usuario-usuario) {
+    if (!isStaff(req)) {
       sql += ' AND id_usuario = ?';
-      params.push(id_usuario);
+      params.push(req.user.id_usuario);
     }
 
     const proyectos = await query(sql, params);
@@ -457,8 +441,8 @@ const buscarProyectoPorNombre = async (req, res) => {
 
     res.json({ success: true, data: proyectos });
   } catch (error) {
-    console.error("Error al buscar proyecto:", error);
-    res.status(500).json({ success: false, message: "Error en el servidor" });
+
+    sendError(res, error);
   }
 };
 
@@ -466,7 +450,7 @@ const buscarProyectoPorNombre = async (req, res) => {
 const crearComentario = async (req, res) => {
   try {
     //const { id_proyecto } = req.params;
-    console.log("👉 BODY RECIBIDO:", req.body);
+
     const { id_proyecto, comentario, id_usuario_emisor } = req.body; // opcional id del que envía
 
     if (!comentario || comentario.trim() === '') {
@@ -481,8 +465,8 @@ const crearComentario = async (req, res) => {
 
     res.json( { success: true, message: "Comentario enviado al coordinador" });
   } catch (err) {
-    console.error("Error en crearComentario:", err);
-    res.status(500).json({ success: false, message: "Error interno" });
+
+    sendError(res, err);
   }
 };
 
@@ -496,12 +480,12 @@ const getProyectosFiltrados = async (req, res) => {
             sql += " WHERE nombre_proyecto LIKE ?";
         }
 
-        const [rows] = await query(sql, [`%${nombre}%`]);
+        const rows = await query(sql, nombre ? [`%${nombre}%`] : []);
 
         res.json({ success: true, data: rows });
 
     } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
+        sendError(res, error);
     }
 };
 
@@ -534,11 +518,8 @@ const getProyectoPorId = async (req, res) => {
         });
 
     } catch (error) {
-        console.error(error);
-        res.status(500).json({
-            success: false,
-            message: "Error interno del servidor"
-        });
+
+        sendError(res, error);
     }
 };
 
@@ -557,8 +538,8 @@ const crearAvance = async (req, res) => {
         res.json({ success: true, message: "Avance creado" });
 
     } catch (e) {
-        console.error(e);
-        res.status(500).json({ success: false, message: "Error interno" });
+
+        sendError(res, e);
     }
 };
 
@@ -568,7 +549,7 @@ const getProyectosDeUsuario = async (req, res) => {
         const { id_usuario } = req.params;
 
         const sql = `
-            SELECT 
+            SELECT
                 p.id_proyecto,
                 p.nombre_proyecto,
                 p.fecha_inicio,
@@ -600,22 +581,19 @@ const getProyectosDeUsuario = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Error en getProyectosDeUsuario:", error);
-        res.status(500).json({
-            success: false,
-            message: "Error interno del servidor"
-        });
+
+        sendError(res, error);
     }
 };
 
 //para el emprendedor
 const getAvancesProyectoEmprendedor = async (req, res) => {
     try {
-        console.log("👉 ENTRO AL CONTROLADOR getAvancesProyectoEmprendedor");
+
         const { id } = req.params;
-         console.log("👉 ID PROYECTO RECIBIDO:", id);
+
         const sql = `
-          SELECT 
+          SELECT
         a.id_avances,
         a.hitos,
         a.notas,
@@ -630,10 +608,10 @@ const getAvancesProyectoEmprendedor = async (req, res) => {
         `;
 
        // const [rows] = await query(query, [id]);
-        console.log("👉 SQL:", sql);
+
        const rows = await query(sql, [id]);
 
-        console.log("👉 RESULTADO QUERY:", rows);
+
 
 
         res.json({
@@ -641,11 +619,8 @@ const getAvancesProyectoEmprendedor = async (req, res) => {
             data: rows
         });
     } catch (error) {
-        console.error("Error en getAvancesProyectoEmprendedor:",error);
-        res.status(500).json({
-            success: false,
-            message: "Error interno del servidor"
-        });
+
+        sendError(res, error);
     }
 };
 
@@ -668,10 +643,9 @@ module.exports = {
     crearAvance,
     getProyectosDeUsuario,
     getAvancesProyectoEmprendedor
-    
+
 };
 
 
 
 
-  

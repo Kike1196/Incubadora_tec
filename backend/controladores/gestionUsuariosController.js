@@ -1,3 +1,8 @@
+const { sendError } = require("../lib/errors");
+const { handler, HttpError } = require("../lib/errors");
+const { accountData, saveAccount } = require("../lib/accounts");
+const { transaction } = require("../lib/transaction");
+const v = require("../lib/validation");
 const { pool } = require("../config/database");
 
 // ====================
@@ -13,7 +18,7 @@ exports.buscarUsuarios = async (req, res) => {
 
     const [rows] = await pool.query(
       `
-      SELECT 
+      SELECT
         p.id_persona AS Id_Persona,
         p.nombre AS Nombre,
         p.apellido AS Apellido,
@@ -46,157 +51,47 @@ exports.buscarUsuarios = async (req, res) => {
 
     res.json(rows);
   } catch (error) {
-    console.error("Error al buscar usuarios:", error);
-    res.status(500).json({ message: "Error interno del servidor." });
+
+    sendError(res, error);
   }
 };
 
 // ====================
 // CREAR USUARIO
 // ====================
-exports.crearUsuario = async (req, res) => {
-  try {
-    const {
-      nombre,
-      apellido,
-      telefono,
-      fecha_nacimiento,
-      correo,
-      ingresos,
-      dependientes_eco,
-      rfc,
-      curp,
-      estado_civil,
-      genero,
-      colonia,
-      cp,
-      calle,
-      jornada,
-      no_control,
-      id_rol,
-      id_especialidad,
-      contrasena
-    } = req.body;
+exports.crearUsuario = handler(async (req, res) => {
+  const id = await saveAccount(await accountData(req.body, false, true), undefined, req.user);
+  res.status(201).json({ success: true, message: "Usuario creado correctamente.", id });
+});
 
-    // Insertar en PERSONA
-    const [result] = await pool.query(
-      `
-      INSERT INTO persona (
-        id_especialidad, id_rol, nombre, apellido, telefono, fecha_nacimiento,
-        correo, ingresos, dependientes_eco, rfc, curp,
-        estado_civil, genero, colonia, cp, calle, jornada, no_control
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `,
-      [
-        id_especialidad, id_rol, nombre, apellido, telefono, fecha_nacimiento,
-        correo, ingresos, dependientes_eco, rfc, curp,
-        estado_civil, genero, colonia, cp, calle, jornada, no_control
-      ]
-    );
+exports.actualizarUsuario = handler(async (req, res) => {
+  const id = v.integer(req.params.id, "id_persona");
+  if (id === Number(req.user.id_persona) && v.integer(req.body.id_rol, "id_rol") !== Number(req.user.id_rol)) throw new HttpError(409, "Utiliza otra cuenta administradora para cambiar tu propio rol.");
+  await saveAccount(await accountData(req.body, false, false), id, req.user);
+  res.json({ success: true, message: "Usuario actualizado correctamente." });
+});
 
-    const id_persona = result.insertId;
+exports.eliminarUsuario = handler(async (req, res) => {
+  const id = v.integer(req.params.id, "id_persona");
+  if (id === Number(req.user.id_persona)) throw new HttpError(409, "No puedes eliminar tu propia cuenta.");
+  await transaction(async execute => {
+    const people = await execute("SELECT id_persona FROM persona WHERE id_persona = ? FOR UPDATE", [id]);
+    if (!people.length) throw new HttpError(404, "Usuario no encontrado.");
+    const roles = await execute("SELECT r.nombre_rol FROM usuarios u JOIN rol r ON r.id_rol = u.id_rol WHERE u.id_persona = ?", [id]);
+    if (req.user.nombre_rol !== "Administrador" && roles[0]?.nombre_rol === "Administrador") throw new HttpError(403, "Solo un administrador puede eliminar cuentas administradoras.");
+    await execute("DELETE FROM usuarios WHERE id_persona = ?", [id]);
+    await execute("DELETE FROM persona WHERE id_persona = ?", [id]);
+  });
+  res.json({ success: true, message: "Usuario eliminado correctamente." });
+});
 
-    // Insertar en USUARIOS
-    await pool.query(
-      `
-      INSERT INTO usuarios (id_persona, id_rol, id_especialidad, contrasena)
-      VALUES (?, ?, ?, ?)
-      `,
-      [id_persona, id_rol, id_especialidad, contrasena]
-    );
-
-    res.json({ message: "Usuario creado correctamente.", id: id_persona });
-  } catch (error) {
-    console.error("Error al crear usuario:", error);
-    res.status(500).json({ message: "Error al crear usuario." });
-  }
-};
-
-// ====================
-// ACTUALIZAR USUARIO
-// ====================
-exports.actualizarUsuario = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const {
-      nombre,
-      apellido,
-      telefono,
-      fecha_nacimiento,
-      correo,
-      ingresos,
-      dependientes_eco,
-      rfc,
-      curp,
-      estado_civil,
-      genero,
-      colonia,
-      cp,
-      calle,
-      jornada,
-      no_control,
-      id_especialidad,
-      id_rol
-    } = req.body;
-
-    // Actualizar datos en PERSONA
-    await pool.query(
-      `
-      UPDATE persona
-      SET nombre=?, apellido=?, telefono=?, fecha_nacimiento=?, correo=?,
-          ingresos=?, dependientes_eco=?, rfc=?, curp=?, estado_civil=?, genero=?,
-          colonia=?, cp=?, calle=?, jornada=?, no_control=?, id_especialidad=?, id_rol=?
-      WHERE id_persona=?
-      `,
-      [
-        nombre, apellido, telefono, fecha_nacimiento, correo,
-        ingresos, dependientes_eco, rfc, curp, estado_civil, genero,
-        colonia, cp, calle, jornada, no_control, id_especialidad, id_rol, id
-      ]
-    );
-
-    // Actualizar también el rol en USUARIOS
-    await pool.query(
-      `
-      UPDATE usuarios
-      SET id_rol=?, id_especialidad=?
-      WHERE id_persona=?
-      `,
-      [id_rol, id_especialidad, id]
-    );
-
-    res.json({ message: "Usuario actualizado correctamente (incluido el rol)." });
-  } catch (error) {
-    console.error("Error al actualizar usuario:", error);
-    res.status(500).json({ message: "Error al actualizar usuario." });
-  }
-};
-
-// ====================
-// ELIMINAR USUARIO
-// ====================
-exports.eliminarUsuario = async (req, res) => {
-  try {
-    const { id } = req.params;
-    await pool.query("DELETE FROM usuarios WHERE id_persona = ?", [id]);
-    await pool.query("DELETE FROM persona WHERE id_persona = ?", [id]);
-    res.json({ message: "Usuario eliminado correctamente." });
-  } catch (error) {
-    console.error("Error al eliminar usuario:", error);
-    res.status(500).json({ message: "Error al eliminar usuario." });
-  }
-};
-
-// ====================
-// CATÁLOGOS
-// ====================
 exports.obtenerEspecialidades = async (req, res) => {
   try {
     const [rows] = await pool.query("SELECT id_especialidad, nombre_especialidad FROM especialidad");
     res.json(rows);
   } catch (error) {
-    console.error("Error al obtener especialidades:", error);
-    res.status(500).json({ message: "Error al obtener especialidades." });
+
+    sendError(res, error);
   }
 };
 
@@ -205,10 +100,10 @@ exports.obtenerJornadas = async (req, res) => {
     const [rows] = await pool.query(
       "SELECT DISTINCT jornada FROM persona WHERE jornada IS NOT NULL AND jornada != ''"
     );
-    res.json(rows.map(r => r.jornada));
+    res.json([...new Set([...v.shifts, ...rows.map(r => r.jornada)])]);
   } catch (error) {
-    console.error("Error al obtener jornadas:", error);
-    res.status(500).json({ message: "Error al obtener jornadas." });
+
+    sendError(res, error);
   }
 };
 
@@ -217,10 +112,10 @@ exports.obtenerEstadosCiviles = async (req, res) => {
     const [rows] = await pool.query(
       "SELECT DISTINCT estado_civil FROM persona WHERE estado_civil IS NOT NULL AND estado_civil != ''"
     );
-    res.json(rows.map(r => r.estado_civil));
+    res.json([...new Set([...v.civil, ...rows.map(r => r.estado_civil)])]);
   } catch (error) {
-    console.error("Error al obtener estados civiles:", error);
-    res.status(500).json({ message: "Error al obtener estados civiles." });
+
+    sendError(res, error);
   }
 };
 
@@ -229,9 +124,9 @@ exports.obtenerGeneros = async (req, res) => {
     const [rows] = await pool.query(
       "SELECT DISTINCT genero FROM persona WHERE genero IS NOT NULL AND genero != ''"
     );
-    res.json(rows.map(r => r.genero));
+    res.json([...new Set([...v.genders, ...rows.map(r => r.genero)])]);
   } catch (error) {
-    console.error("Error al obtener géneros:", error);
-    res.status(500).json({ message: "Error al obtener géneros." });
+
+    sendError(res, error);
   }
 };

@@ -461,17 +461,17 @@
         grid-template-columns: 1fr;
         gap: 20px;
       }
-      
+
       .header-section {
         flex-direction: column;
         align-items: flex-start;
         gap: 15px;
       }
-      
+
       .busqueda {
         width: 100%;
       }
-      
+
       .busqueda input {
         width: 100%;
       }
@@ -481,27 +481,28 @@
       .main-container {
         flex-direction: column;
       }
-      
+
       .sidebar {
         width: 100%;
         height: auto;
       }
-      
+
       .content {
         padding: 20px;
       }
-      
+
       .acciones-footer {
         flex-direction: column;
         align-items: center;
       }
-      
+
       .acciones-footer .btn {
         width: 100%;
         max-width: 300px;
       }
     }
   </style>
+  <script src="/js/form-tools.js"></script>
 </head>
 
 <body>
@@ -548,10 +549,10 @@
           🔍 Ingrese el nombre de un proyecto para consultar sus avances y progreso
         </div>
       </div>
-  </div>  
+  </div>
   <script>
     // Tu código JavaScript permanece igual...
-    const API_BASE = 'http://localhost:3001/api/reportes'; 
+    const API_BASE = '/api/reportes';
     const ENDPOINTS = {
         AVANCES_PROYECTO: `${API_BASE}/avances-proyecto`,
         COMENTARIO: `${API_BASE}/comentario`,
@@ -574,7 +575,7 @@
     // Resto de tus funciones JavaScript permanecen igual...
     async function buscarProyecto() {
         const nombreProyecto = inputBusqueda.value.trim();
-        
+
         if (!nombreProyecto) {
             mostrarMensaje('Por favor, ingrese un nombre de proyecto', 'error');
             return;
@@ -582,10 +583,10 @@
 
         try {
             mostrarCargando();
-            
-            const response = await fetch(`${ENDPOINTS.AVANCES_PROYECTO}?nombreProyecto=${encodeURIComponent(nombreProyecto)}`);
+
+            const response = await FormTools.fetch(`${ENDPOINTS.AVANCES_PROYECTO}?nombreProyecto=${encodeURIComponent(nombreProyecto)}`);
             const data = await response.json();
-            
+
             if (data.success) {
                 mostrarAvancesProyecto(data.data);
             } else {
@@ -599,63 +600,63 @@
 
     function mostrarAvancesProyecto(datos) {
         const { proyecto, avances, tareas } = datos;
-        
+
         contenedor.innerHTML = `
             <div class="contenedor-avances">
                 <div class="panel-avances">
-                    <h3> Progreso del Proyecto: ${proyecto.nombre_proyecto}</h3>
-                    
+                    <h3> Progreso del Proyecto: ${FormTools.escapeHtml(proyecto.nombre_proyecto)}</h3>
+
                     <div class="grafica-progreso">
                         <canvas id="graficaProgreso"></canvas>
                     </div>
-                    
+
                     <div class="info-proyecto">
-                        <p><strong>👤 Emprendedor:</strong> ${proyecto.nombre_emprendedor} ${proyecto.apellido}</p>
-                        <p><strong>📈 Estado:</strong> ${proyecto.estatus}</p>
-                        <p><strong>🎯 Progreso:</strong> ${proyecto.progreso}</p>
-                        <p><strong>📅 Fecha inicio:</strong> ${formatearFecha(proyecto.fecha_inicio)}</p>
-                        <p><strong>📝 Descripción:</strong> ${proyecto.descripcion}</p>
+                        <p><strong>👤 Emprendedor:</strong> ${FormTools.escapeHtml(proyecto.nombre_emprendedor)} ${FormTools.escapeHtml(proyecto.apellido)}</p>
+                        <p><strong>📈 Estado:</strong> ${FormTools.escapeHtml(proyecto.estatus)}</p>
+                        <p><strong>🎯 Progreso:</strong> ${FormTools.escapeHtml(proyecto.progreso)}</p>
+                        <p><strong>📅 Fecha inicio:</strong> ${FormTools.escapeHtml(formatearFecha(proyecto.fecha_inicio))}</p>
+                        <p><strong>📝 Descripción:</strong> ${FormTools.escapeHtml(proyecto.descripcion)}</p>
                     </div>
-                    
+
                     <h4> Hitos del Proyecto</h4>
                     <div class="lista-hitos" id="listaHitos">
                         ${generarListaHitos(avances)}
                     </div>
-                    
+
                     <div class="acciones-panel">
-                        <button class="btn" onclick="actualizarProgreso(${proyecto.id_proyecto}, ${proyecto.progreso})">
+                        <button class="btn" onclick="actualizarProgreso(${FormTools.escapeHtml(proyecto.id_proyecto)}, ${FormTools.escapeHtml(proyecto.progreso)})">
                              Actualizar Progreso
                         </button>
                     </div>
                 </div>
-                
+
                 <div class="panel-avances">
                     <h3> Comentarios del Coordinador</h3>
-                    
-                    <textarea id="nuevoComentario" placeholder="Escribe tus observaciones, comentarios o recomendaciones para este proyecto..."></textarea>
+
+                    <textarea id="nuevoComentario" placeholder="Escribe tus observaciones, comentarios o recomendaciones para este proyecto..." maxlength="16000"></textarea>
                     <div class="acciones-panel">
-                        <button class="btn" onclick="agregarComentario(${proyecto.id_proyecto})">
+                        <button class="btn" onclick="agregarComentario(${FormTools.escapeHtml(proyecto.id_proyecto)})">
                              Guardar Comentario
                         </button>
                     </div>
-                    
+
                     <h4> Historial de Avances</h4>
                     <div class="historial-avances">
                         ${generarHistorialAvances(avances)}
                     </div>
-                    
+
                     <div class="acciones-panel">
-                        <button class="btn" onclick="exportarExcel(${proyecto.id_proyecto})">
+                        <button class="btn" onclick="exportarExcel(${FormTools.escapeHtml(proyecto.id_proyecto)})">
                             📄 Exportar a Excel
                         </button>
-                        <button class="btn" onclick="enviarComentarioEmprendedor(${proyecto.id_usuario})">
+                        <button class="btn" onclick="agregarComentario(${FormTools.escapeHtml(proyecto.id_proyecto)})">
                             ✉️ Enviar al Emprendedor
                         </button>
                     </div>
                 </div>
             </div>
         `;
-        
+
         crearGraficaProgreso(parseInt(proyecto.progreso));
     }
 
@@ -666,12 +667,12 @@
         if (!avances || avances.length === 0) {
             return '<div class="hito-item" style="text-align: center; color: #718096;">No hay hitos registrados para este proyecto</div>';
         }
-        
+
         return avances.map(avance => `
-            <div class="hito-item ${avance.notas && avance.notas.includes('complet') ? 'hito-completado' : ''}">
-                <strong>${avance.hitos || 'Hito sin nombre'}</strong>
-                <p>${avance.notas || 'Sin descripción disponible'}</p>
-                <small>📅 ${formatearFecha(avance.fecha_creacion)}</small>
+            <div class="hito-item ${FormTools.escapeHtml(avance.notas && avance.notas.includes('complet') ? 'hito-completado' : '')}">
+                <strong>${FormTools.escapeHtml(avance.hitos || 'Hito sin nombre')}</strong>
+                <p>${FormTools.escapeHtml(avance.notas || 'Sin descripción disponible')}</p>
+                <small>📅 ${FormTools.escapeHtml(formatearFecha(avance.fecha_creacion))}</small>
             </div>
         `).join('');
     }
@@ -680,11 +681,11 @@
         if (!avances || avances.length === 0) {
             return '<div class="avance-item" style="text-align: center; color: #718096;">No hay historial de avances registrado</div>';
         }
-        
+
         return avances.map(avance => `
             <div class="avance-item">
-                <p><strong>${avance.hitos || 'Hito'}:</strong> ${avance.notas || 'Sin notas'}</p>
-                <small>📅 ${formatearFecha(avance.fecha_creacion)}</small>
+                <p><strong>${FormTools.escapeHtml(avance.hitos || 'Hito')}:</strong> ${FormTools.escapeHtml(avance.notas || 'Sin notas')}</p>
+                <small>📅 ${FormTools.escapeHtml(formatearFecha(avance.fecha_creacion))}</small>
             </div>
         `).join('');
     }
@@ -692,7 +693,7 @@
     function crearGraficaProgreso(porcentaje) {
         const ctx = document.getElementById('graficaProgreso');
         if (!ctx) return;
-        
+
         new Chart(ctx, {
             type: 'doughnut',
             data: {
@@ -731,9 +732,9 @@
             alert('Por favor, escribe un comentario antes de guardar');
             return;
         }
-        
+
         try {
-            const response = await fetch(ENDPOINTS.COMENTARIO, {
+            const response = await FormTools.fetch(ENDPOINTS.COMENTARIO, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -744,9 +745,9 @@
                     id_usuario: id_usuario
                 })
             });
-            
+
             const data = await response.json();
-            
+
             if (data.success) {
                 alert('✅ Comentario guardado correctamente');
                 document.getElementById('nuevoComentario').value = '';
@@ -768,7 +769,7 @@
         return;
     }
     try {
-        const response = await fetch(`${ENDPOINTS.EXPORTAR_EXCEL}/${idProyecto}`);
+        const response = await FormTools.fetch(`${ENDPOINTS.EXPORTAR_EXCEL}/${idProyecto}`);
 
         if (!response.ok) {
             alert("❌ Error al generar el Excel");
@@ -796,28 +797,28 @@
 
     async function actualizarProgreso(idProyecto, progresoActual = 0) {
         const nuevoProgreso = prompt(
-            `Ingrese el nuevo progreso (0-100):\nProgreso actual: ${progresoActual}%`, 
+            `Ingrese el nuevo progreso (0-100):\nProgreso actual: ${progresoActual}%`,
             progresoActual
         );
-        
+
         if (nuevoProgreso !== null) {
             const progresoNum = parseInt(nuevoProgreso);
-            
+
             if (isNaN(progresoNum)) {
                 alert('Por favor, ingrese un número válido');
                 return;
             }
-            
+
             if (progresoNum < 0 || progresoNum > 100) {
                 alert('El progreso debe estar entre 0 y 100');
                 return;
             }
-            
+
             const confirmar = confirm(`¿Está seguro de actualizar el progreso a ${progresoNum}%?`);
             if (!confirmar) return;
-            
+
             try {
-                const response = await fetch(ENDPOINTS.ACTUALIZAR_PROGRESO, {
+                const response = await FormTools.fetch(ENDPOINTS.ACTUALIZAR_PROGRESO, {
                     method: 'PUT',
                     headers: {
                         'Content-Type': 'application/json',
@@ -827,9 +828,9 @@
                         progreso: progresoNum
                     })
                 });
-                
+
                 const data = await response.json();
-                
+
                 if (data.success) {
                     alert(`✅ Progreso actualizado a ${progresoNum}%`);
                     buscarProyecto();
@@ -843,21 +844,10 @@
         }
     }
 
-    function enviarComentarioEmprendedor(idUsuario) {
-        const mensaje = prompt('Escribe el comentario para el emprendedor:');
-        if (mensaje) {
-            alert('✅ Comentario enviado al emprendedor');
-        }
-    }
-
-    function enviarComentarioGeneral() {
-        alert('ℹ️ Esta función enviará comentarios generales sobre los reportes');
-    }
-
     function formatearFecha(fechaString) {
         if (!fechaString) return 'Fecha no disponible';
         try {
-            return new Date(fechaString).toLocaleDateString('es-ES');
+            return FormTools.date(fechaString).toLocaleDateString('es-ES');
         } catch (error) {
             return 'Fecha inválida';
         }
@@ -865,7 +855,7 @@
 
     function mostrarMensaje(mensaje, tipo = 'info') {
         const className = tipo === 'error' ? 'mensaje-error' : 'mensaje-info';
-        contenedor.innerHTML = `<div class="${className}">${mensaje}</div>`;
+        contenedor.innerHTML = `<div class="${FormTools.escapeHtml(className)}">${FormTools.escapeHtml(mensaje)}</div>`;
     }
 
     function mostrarCargando() {
@@ -882,7 +872,7 @@
         e.preventDefault();
         window.location.href = rol === 'emprendedor' ? 'inicioE.html' : 'inicioC.html';
     });
-    
+
     document.getElementById('btnProyectos').addEventListener('click', e => {
         e.preventDefault();
         window.location.href = `proyectos.html?rol=${rol}`;

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tutorías - Coordinador</title>
     <link rel="stylesheet" ../../css/tutorias/disponibilidad.css>
+  <script src="/js/form-tools.js"></script>
 </head>
 <body>
 <!-- ALERTA -->
@@ -116,34 +117,12 @@
 
                     <div class="form-group">
                         <label>Hora</label>
-                        <select id="hora">
-                            <option value="">Seleccione una hora</option>
-                            <option value="08:00">08:00</option>
-                            <option value="09:00">09:00</option>
-                            <option value="10:00">10:00</option>
-                            <option value="11:00">11:00</option>
-                            <option value="12:00">12:00</option>
-                            <option value="13:00">13:00</option>
-                            <option value="14:00">14:00</option>
-                            <option value="15:00">15:00</option>
-                            <option value="16:00">16:00</option>
-                        </select>
+                        <input id="hora" type="time" required step="60">
                     </div>
 
                     <div class="form-group">
                          <label>Hora fin</label>
-                         <select id="hora_fin">
-                            <option value="">Seleccione hora fin</option>
-                            <option value="08:00">08:00</option>
-                            <option value="09:00">09:00</option>
-                            <option value="10:00">10:00</option>
-                            <option value="11:00">11:00</option>
-                            <option value="12:00">12:00</option>
-                            <option value="13:00">13:00</option>
-                            <option value="14:00">14:00</option>
-                            <option value="15:00">15:00</option>
-                            <option value="16:00">16:00</option>
-                        </select>
+                         <input id="hora_fin" type="time" required step="60">
                     </div>
 
 
@@ -158,7 +137,8 @@
     </div>
 <script>
 let disponibilidades = [];
-const API_URL = "http://localhost:3001/api/tutorias";
+let disponibilidadSeleccionada = null;
+const API_URL = "/api/tutorias";
 
 /* ========== ALERTAS ========== */
 function mostrarAlerta(msg, tipo="ok") {
@@ -176,7 +156,7 @@ async function cargarTutores() {
     combo.innerHTML = `<option value="">Seleccione un tutor</option>`;
 
     try {
-        const res = await fetch(`${API_URL}/tutores`);
+        const res = await FormTools.fetch(`${API_URL}/tutores`);
         const data = await res.json();
 
         data.forEach(t => {
@@ -185,18 +165,18 @@ async function cargarTutores() {
             op.textContent = t.nombre_completo;
             combo.appendChild(op);
         });
-    } catch (err) { console.log(err); }
+    } catch (err) {  }
 }
 
 /* ========== CARGAR DISPONIBILIDAD ========== */
 async function cargarDisponibilidades() {
     try {
-        const res = await fetch(`${API_URL}/disponibilidad`);
+        const res = await FormTools.fetch(`${API_URL}/disponibilidad`);
         disponibilidades = await res.json();
 
         const [year, month] = monthInput.value.split("-").map(Number);
         generarCalendario(year, month - 1);
-    } catch (err) { console.log(err); }
+    } catch (err) {  }
 }
 
 /* ========== CALENDARIO ========== */
@@ -251,6 +231,7 @@ function seleccionarDiaConDatos(nombreDia, cell) {
         d.dia.toLowerCase() === nombreDia.toLowerCase()
     );
 
+    disponibilidadSeleccionada = lista[0]?.id_disponibilidad || null;
     if (lista.length > 0) {
         document.getElementById("tutor").value = lista[0].id_usuario;
         document.getElementById("hora").value = lista[0].hora_inicio.substring(0, 5);
@@ -277,14 +258,14 @@ document.querySelector(".registrar").addEventListener("click", async () => {
     if (!id_usuario || !dia || !hora || !hora_fin)
         return mostrarAlerta("Todos los campos son obligatorios", "error");
 
-    const res = await fetch(`${API_URL}/disponibilidad`, {
+    const res = await FormTools.fetch(`${API_URL}/disponibilidad`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-            id_usuario, 
-            dia, 
-            hora_inicio: hora + ":00", 
-            hora_fin: hora_fin + ":00" 
+        body: JSON.stringify({
+            id_usuario,
+            dia,
+            hora_inicio: hora + ":00",
+            hora_fin: hora_fin + ":00"
         })
     });
 
@@ -304,14 +285,15 @@ document.querySelector(".actualizar").addEventListener("click", async () => {
     if (!id_usuario || !dia || !hora || !hora_fin)
         return mostrarAlerta("Debe seleccionar un registro para actualizar", "error");
 
-    const res = await fetch(`${API_URL}/disponibilidad`, {
+    const res = await FormTools.fetch(`${API_URL}/disponibilidad`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-            id_usuario, 
-            dia, 
-            hora_inicio: hora + ":00", 
-            hora_fin: hora_fin + ":00" 
+        body: JSON.stringify({
+            id_disponibilidad: disponibilidadSeleccionada,
+            id_usuario,
+            dia,
+            hora_inicio: hora + ":00",
+            hora_fin: hora_fin + ":00"
         })
     });
 
@@ -328,11 +310,12 @@ document.querySelector(".eliminar").addEventListener("click", async () => {
 
     if (!id_usuario || !dia)
         return mostrarAlerta("Debe seleccionar un registro para eliminar", "error");
+    if (!confirm("¿Deseas eliminar esta disponibilidad?")) return;
 
-    const res = await fetch(`${API_URL}/disponibilidad`, {
+    const res = await FormTools.fetch(`${API_URL}/disponibilidad`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id_usuario, dia })
+        body: JSON.stringify({ id_disponibilidad: disponibilidadSeleccionada, id_usuario, dia })
     });
 
     const data = await res.json();
@@ -364,6 +347,7 @@ document.getElementById("btn-logout").addEventListener("click", () => {
 });
 </script>
 
+<script src="/js/availability-picker.js"></script>
 </body>
 </html>
 

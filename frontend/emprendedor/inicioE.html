@@ -19,6 +19,7 @@
     .module-card:hover{transform:scale(1.05);background:#e3ecff}
     .icon-circle{width:60px;height:60px;border-radius:50%;background:#eaf2ff;display:flex;align-items:center;justify-content:center;margin:0 auto 10px;font-size:26px}
   </style>
+  <script src="/js/form-tools.js"></script>
 </head>
 <body>
 
@@ -30,6 +31,7 @@
   <div class="user-info">
     <span class="user-text">USUARIO</span>
     <div class="user-icon">👤</div>
+    <button id="logoutBtn" type="button">Cerrar sesión</button>
   </div>
 </header>
 
@@ -83,7 +85,7 @@ if (!usuario || !id_usuario) {
   if (userElement) {
     userElement.textContent = usuario;
   }
-  console.log("Usuario logueado:", usuario, "ID:", id_usuario);
+
 }
 </script>
 

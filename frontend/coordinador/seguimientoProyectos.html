@@ -259,6 +259,7 @@
       background-color: #004b9a;
     }
   </style>
+  <script src="/js/form-tools.js"></script>
 </head>
 
 <body>
@@ -305,7 +306,7 @@
     <div class="modal-content">
       <h3 id="modalTitulo">Tarea</h3>
       <label for="nombreTarea">Nombre:</label>
-      <input type="text" id="nombreTarea" />
+      <input type="text" id="nombreTarea" required maxlength="150">
       <label for="estadoTarea">Estatus:</label>
       <select id="estadoTarea">
         <option>Pendiente</option>
@@ -325,7 +326,7 @@
 
   <script type="text/javascript">
   document.addEventListener("DOMContentLoaded", async function () {
-    const API_URL = "http://localhost:3001/api/seguimiento";
+    const API_URL = "/api/seguimiento";
 
     // 🔹 Botón que regresa a proyectos.html
     document.getElementById("btnRegresar").addEventListener("click", () => {
@@ -373,7 +374,7 @@
       proyectoActual.textContent = "Selecciona un proyecto";
       btnVolver.style.display = "none";
 
-      const res = await fetch(`${API_URL}/proyectos?id_usuario=${id_usuario}&id_rol=${id_rol}`);
+      const res = await FormTools.fetch(`${API_URL}/proyectos?id_usuario=${id_usuario}&id_rol=${id_rol}`);
       const proyectos = await res.json();
 
       colEnCurso.innerHTML = "";
@@ -388,7 +389,7 @@ if (aprobados.length === 0) {
 aprobados.forEach((p) => {
   const tarjeta = document.createElement("div");
   tarjeta.classList.add("tarjeta-proyecto");
-  tarjeta.innerHTML = `<strong>${p.nombre_proyecto}</strong><div>${p.estatus}</div>`;
+  tarjeta.innerHTML = `<strong>${FormTools.escapeHtml(p.nombre_proyecto)}</strong><div>${FormTools.escapeHtml(p.estatus)}</div>`;
   tarjeta.addEventListener("click", async () => {
     proyectoSeleccionado = p.id_proyecto;
     proyectoActual.textContent = `Proyecto actual: ${p.nombre_proyecto}`;
@@ -403,7 +404,7 @@ aprobados.forEach((p) => {
     async function cargarTareas(id_proyecto) {
       colPendientes.innerHTML = colEnCurso.innerHTML = colCompletadas.innerHTML = "";
 
-      const res = await fetch(`${API_URL}/proyectos/${id_proyecto}/tareas`);
+      const res = await FormTools.fetch(`${API_URL}/proyectos/${id_proyecto}/tareas`);
       const tareas = await res.json();
 
       tareas.forEach((t) => {
@@ -470,7 +471,7 @@ aprobados.forEach((p) => {
         method = "PUT";
       }
 
-      const res = await fetch(url, {
+      const res = await FormTools.fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(datos),
@@ -486,7 +487,7 @@ aprobados.forEach((p) => {
       if (!tareaSeleccionada) return;
       if (!confirm("¿Seguro que deseas eliminar esta tarea?")) return;
 
-      const res = await fetch(`${API_URL}/tareas/${tareaSeleccionada.id_tarea}`, { method: "DELETE" });
+      const res = await FormTools.fetch(`${API_URL}/tareas/${tareaSeleccionada.id_tarea}`, { method: "DELETE" });
       const result = await res.json();
       alert(result.mensaje);
       modal.style.display = "none";

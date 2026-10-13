@@ -156,7 +156,7 @@
       margin-bottom: 5px;
     }
 
-    .form-group input, 
+    .form-group input,
     .form-group select {
       width: 100%;
       padding: 8px;
@@ -188,8 +188,8 @@
       font-weight: bold;
     }
 
-    .btn-primary-its:hover, 
-    .btn-secondary-its:hover, 
+    .btn-primary-its:hover,
+    .btn-secondary-its:hover,
     .btn-delete-its:hover {
       transform: scale(1.05);
     }
@@ -204,6 +204,7 @@
     .btn-delete-its:hover { background: #cc0000; }
 
   </style>
+  <script src="/js/form-tools.js"></script>
 </head>
 
 <body>
@@ -234,12 +235,12 @@
     <form class="account-form user-management-form">
       <div class="columns-wrapper">
         <div class="column">
-          <div class="form-group"><label>Nombre(s):</label><input type="text" id="nombre"></div>
-          <div class="form-group"><label>Apellidos:</label><input type="text" id="apellido"></div>
-          <div class="form-group"><label>Teléfono:</label><input type="tel" id="telefono"></div>
+          <div class="form-group"><label>Nombre(s):</label><input type="text" id="nombre" maxlength="100"></div>
+          <div class="form-group"><label>Apellidos:</label><input type="text" id="apellido" maxlength="100"></div>
+          <div class="form-group"><label>Teléfono:</label><input type="tel" id="telefono" minlength="10" maxlength="20"></div>
           <div class="form-group"><label>Fecha de nacimiento:</label><input type="date" id="fecha_nacimiento"></div>
-          <div class="form-group"><label>Correo electrónico:</label><input type="email" id="correo"></div>
-          <div class="form-group"><label>Ingresos mensuales:</label><input type="number" id="ingresos"></div>
+          <div class="form-group"><label>Correo electrónico:</label><input type="email" id="correo" maxlength="150"></div>
+          <div class="form-group"><label>Ingresos mensuales:</label><input type="number" id="ingresos" min="0" max="99999999.99" step="0.01"></div>
           <div class="form-group"><label>Dependientes económicos:</label>
             <select id="dependientes_eco">
               <option value="">Seleccione</option>
@@ -249,12 +250,12 @@
               <option value="3">3 o más</option>
             </select>
           </div>
-          <div class="form-group"><label>Contraseña:</label><input type="password" id="contrasena"></div>
+          <div class="form-group"><label>Contraseña:</label><input type="password" id="contrasena" minlength="8" maxlength="128" autocomplete="new-password"></div>
         </div>
 
         <div class="column">
-          <div class="form-group"><label>RFC:</label><input type="text" id="rfc"></div>
-          <div class="form-group"><label>CURP:</label><input type="text" id="curp"></div>
+          <div class="form-group"><label>RFC:</label><input type="text" id="rfc" minlength="12" maxlength="13"></div>
+          <div class="form-group"><label>CURP:</label><input type="text" id="curp" minlength="18" maxlength="18"></div>
           <div class="form-group">
             <label>Estado civil y género:</label>
             <div class="inline-group">
@@ -265,13 +266,13 @@
           <div class="form-group">
             <label>Domicilio:</label>
             <div class="inline-group">
-              <input type="text" id="colonia" placeholder="Colonia">
-              <input type="text" id="cp" placeholder="C.P.">
+              <input type="text" id="colonia" placeholder="Colonia" maxlength="100">
+              <input type="text" id="cp" placeholder="C.P." minlength="5" maxlength="5">
             </div>
-            <input type="text" id="calle" placeholder="Calle">
+            <input type="text" id="calle" placeholder="Calle" maxlength="150">
           </div>
           <div class="form-group"><label>Jornada:</label><select id="jornada"></select></div>
-          <div class="form-group"><label>Número de control:</label><input type="text" id="no_control"></div>
+          <div class="form-group"><label>Número de control:</label><input type="text" id="no_control" maxlength="20"></div>
           <div class="form-group"><label>Especialidad:</label><select id="id_especialidad"></select></div>
           <div class="form-group"><label>Rol:</label><select id="id_rol"></select></div>
         </div>
@@ -313,7 +314,7 @@
 
       const sendRequest = async (url, method = "GET", body = null) => {
         try {
-          const res = await fetch(url, {
+          const res = await FormTools.fetch(url, {
             method,
             headers: { "Content-Type": "application/json" },
             body: body ? JSON.stringify(body) : null,
@@ -348,7 +349,7 @@
       });
 
       const setSelectValue = (sel, val) => {
-        if (!sel || !val) return;
+        if (!sel || val === undefined || val === null || val === "") return;
         val = val.toString().trim().toLowerCase();
         for (const opt of sel.options)
           if (opt.value.toLowerCase() === val || opt.textContent.toLowerCase() === val) {
@@ -374,7 +375,7 @@
 
       const cargarCombos = async () => {
         try {
-          const esp = await sendRequest("http://localhost:3001/api/usuarios/especialidades");
+          const esp = await sendRequest("/api/usuarios/especialidades");
           const eSel = document.querySelector("#id_especialidad");
           eSel.innerHTML = '<option value="">Seleccione</option>';
           esp.forEach(e => {
@@ -384,7 +385,7 @@
             eSel.appendChild(o);
           });
 
-          const rolRes = await sendRequest("http://localhost:3001/api/roles");
+          const rolRes = await sendRequest("/api/roles");
           const roles = rolRes.roles || rolRes;
           const rSel = document.querySelector("#id_rol");
           rSel.innerHTML = '<option value="">Seleccione rol</option>';
@@ -395,7 +396,7 @@
             rSel.appendChild(o);
           });
 
-          const gen = await sendRequest("http://localhost:3001/api/usuarios/generos");
+          const gen = await sendRequest("/api/usuarios/generos");
           const gSel = document.querySelector("#genero");
           gSel.innerHTML = '<option value="">Seleccione género</option>';
           gen.forEach(g => {
@@ -405,7 +406,7 @@
             gSel.appendChild(o);
           });
 
-          const est = await sendRequest("http://localhost:3001/api/usuarios/estados-civiles");
+          const est = await sendRequest("/api/usuarios/estados-civiles");
           const eCiv = document.querySelector("#estado_civil");
           eCiv.innerHTML = '<option value="">Seleccione estado civil</option>';
           est.forEach(e => {
@@ -415,7 +416,7 @@
             eCiv.appendChild(o);
           });
 
-          const jor = await sendRequest("http://localhost:3001/api/usuarios/jornadas");
+          const jor = await sendRequest("/api/usuarios/jornadas");
           const jSel = document.querySelector("#jornada");
           jSel.innerHTML = '<option value="">Seleccione jornada</option>';
           jor.forEach(j => {
@@ -437,7 +438,7 @@
       searchInput.addEventListener("input", async () => {
         const q = searchInput.value.trim();
         if (q.length < 2) { suggestions.innerHTML = ""; return; }
-        const raw = await sendRequest(`http://localhost:3001/api/usuarios/buscar?nombre=${q}`);
+        const raw = await sendRequest(`/api/usuarios/buscar?nombre=${q}`);
         const users = (raw || []).map(mapUser);
         suggestions.innerHTML = "";
         if (!users.length) {
@@ -474,6 +475,7 @@
           setSelectValue(document.querySelector("#jornada"), user.jornada);
           setSelectValue(document.querySelector("#id_especialidad"), user.id_especialidad);
           setSelectValue(document.querySelector("#id_rol"), user.id_rol);
+          document.querySelector("#contrasena").value = "";
           searchInput.dataset.userId = user.id_persona;
         });
       };
@@ -502,7 +504,7 @@
 
       document.querySelector("button[value='create']").addEventListener("click", async e => {
         e.preventDefault();
-        const res = await sendRequest("http://localhost:3001/api/usuarios", "POST", getFormData());
+        const res = await sendRequest("/api/usuarios", "POST", getFormData());
         if (res?.message) alert(res.message);
       });
 
@@ -510,7 +512,7 @@
         e.preventDefault();
         const id = searchInput.dataset.userId;
         if (!id) return alert("Selecciona un usuario primero.");
-        const res = await sendRequest(`http://localhost:3001/api/usuarios/${id}`, "PUT", getFormData());
+        const res = await sendRequest(`/api/usuarios/${id}`, "PUT", getFormData());
         if (res?.message) alert(res.message);
       });
 
@@ -519,7 +521,7 @@
         const id = searchInput.dataset.userId;
         if (!id) return alert("Selecciona un usuario primero.");
         if (!confirm("¿Seguro que deseas eliminar este usuario?")) return;
-        const res = await sendRequest(`http://localhost:3001/api/usuarios/${id}`, "DELETE");
+        const res = await sendRequest(`/api/usuarios/${id}`, "DELETE");
         if (res?.message) alert(res.message);
       });
     });

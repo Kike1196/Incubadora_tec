@@ -20,72 +20,72 @@
     .avatar { width: 32px; height: 32px; background-color: #e0ebff; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #003366; font-size: 13px; }
 
     /* LAYOUT DE 2 COLUMNAS */
-    .container { 
-        display: grid; 
+    .container {
+        display: grid;
         /* Izquierda fija (350px), Derecha flexible (resto) */
-        grid-template-columns: 350px 1fr; 
-        gap: 25px; 
-        padding: 30px 40px; 
-        max-width: 1600px; 
-        margin: 0 auto; 
-        flex: 1; 
-        overflow: hidden; 
+        grid-template-columns: 350px 1fr;
+        gap: 25px;
+        padding: 30px 40px;
+        max-width: 1600px;
+        margin: 0 auto;
+        flex: 1;
+        overflow: hidden;
         width: 100%;
     }
-    
-    .panel { 
-        background-color: white; 
-        padding: 20px; 
-        border-radius: 10px; 
-        box-shadow: 0 4px 12px rgba(0,0,0,0.05); 
-        border: 1px solid #e0e0e0; 
-        display: flex; 
-        flex-direction: column; 
+
+    .panel {
+        background-color: white;
+        padding: 20px;
+        border-radius: 10px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        border: 1px solid #e0e0e0;
+        display: flex;
+        flex-direction: column;
         overflow: hidden;
     }
 
-    h2 { 
-        color: #003366; 
-        margin: 0 0 15px 0; 
-        font-size: 18px; 
-        border-bottom: 2px solid #f0f0f0; 
-        padding-bottom: 10px; 
+    h2 {
+        color: #003366;
+        margin: 0 0 15px 0;
+        font-size: 18px;
+        border-bottom: 2px solid #f0f0f0;
+        padding-bottom: 10px;
         font-weight: 700;
     }
 
     /* SCROLL */
-    .scroll-area { 
-        flex: 1; 
-        overflow-y: auto; 
-        padding-right: 5px; 
+    .scroll-area {
+        flex: 1;
+        overflow-y: auto;
+        padding-right: 5px;
     }
     .scroll-area::-webkit-scrollbar { width: 6px; }
     .scroll-area::-webkit-scrollbar-track { background: #f1f1f1; }
     .scroll-area::-webkit-scrollbar-thumb { background: #ccc; border-radius: 3px; }
 
     /* TARJETAS DE EVENTO (Lado Izquierdo) */
-    .event-card { 
-        display: flex; 
-        flex-direction: column; 
-        gap: 5px; 
-        margin-bottom: 10px; 
-        background-color: #fff; 
-        padding: 12px 15px; 
-        border-radius: 8px; 
-        border: 1px solid #eee; 
-        cursor: pointer; 
-        transition: all 0.2s; 
+    .event-card {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        margin-bottom: 10px;
+        background-color: #fff;
+        padding: 12px 15px;
+        border-radius: 8px;
+        border: 1px solid #eee;
+        cursor: pointer;
+        transition: all 0.2s;
     }
-    .event-card:hover { 
-        background-color: #f8fbff; 
-        border-color: #003366; 
-        transform: translateY(-2px); 
+    .event-card:hover {
+        background-color: #f8fbff;
+        border-color: #003366;
+        transform: translateY(-2px);
         box-shadow: 0 2px 5px rgba(0,0,0,0.05);
     }
-    .event-card.selected { 
-        background-color: #003366; 
-        color: white; 
-        border-color: #003366; 
+    .event-card.selected {
+        background-color: #003366;
+        color: white;
+        border-color: #003366;
     }
     .event-card.selected strong { color: white; }
     .event-card.selected small { color: #ccc; }
@@ -99,28 +99,28 @@
     .search-box button { border-radius: 0 6px 6px 0; background-color: #003366; padding: 0 15px; color: white; border: none; cursor: pointer; }
 
     /* LISTA DE ALUMNOS (Lado Derecho) */
-    .student-item { 
-        display: flex; 
-        justify-content: space-between; 
-        align-items: center; 
-        padding: 15px; 
-        border-bottom: 1px solid #f0f0f0; 
-        font-size: 15px; 
+    .student-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 15px;
+        border-bottom: 1px solid #f0f0f0;
+        font-size: 15px;
     }
     .student-item:hover { background-color: #fafafa; }
     .student-item:last-child { border-bottom: none; }
-    
+
     .student-name { font-weight: 600; color: #333; font-size: 16px; }
     .student-meta { font-size: 13px; color: #777; margin-top: 3px; }
-    
-    .student-control { 
-        background: #e0ebff; 
-        color: #003366; 
-        padding: 6px 12px; 
-        border-radius: 6px; 
-        font-family: monospace; 
-        font-size: 14px; 
-        font-weight: bold; 
+
+    .student-control {
+        background: #e0ebff;
+        color: #003366;
+        padding: 6px 12px;
+        border-radius: 6px;
+        font-family: monospace;
+        font-size: 14px;
+        font-weight: bold;
         letter-spacing: 0.5px;
     }
 
@@ -136,7 +136,7 @@
         align-items: center;
     }
     .info-title { font-size: 20px; font-weight: bold; color: #003366; }
-    
+
     .status-badge {
         display: inline-block; padding: 6px 12px; border-radius: 20px;
         font-size: 12px; font-weight: bold; color: white; text-transform: uppercase;
@@ -147,6 +147,7 @@
 
     @media (max-width: 900px) { .container { grid-template-columns: 1fr; overflow-y: auto; } .panel { min-height: 400px; } }
   </style>
+  <script src="/js/form-tools.js"></script>
 </head>
 <body>
   <header>
@@ -166,7 +167,7 @@
   </header>
 
   <div class="container">
-    
+
     <div class="panel">
       <h2>Seleccionar Evento</h2>
       <div class="search-box">
@@ -180,7 +181,7 @@
 
     <div class="panel">
       <h2 style="border-bottom-color: #003366;"> Lista de Asistencia</h2>
-      
+
       <div id="info-evento-seleccionado" class="info-header" style="display:none;">
         <div>
             <span style="display:block; font-size:12px; color:#666; margin-bottom:4px;">EVENTO SELECCIONADO:</span>
@@ -200,7 +201,7 @@
   </div>
 
 <script>
-const API_URL = 'http://localhost:3001/api';
+const API_URL = '/api';
 
 document.addEventListener("DOMContentLoaded", () => {
     const usuario = localStorage.getItem("usuario");
@@ -209,10 +210,16 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 let todosLosEventos = [];
+document.addEventListener("click", event => {
+  const card = event.target.closest("[data-evento]");
+  if (!card) return;
+  const item = todosLosEventos.find(value => Number(value.id_evento) === Number(card.dataset.evento));
+  if (item) cargarAlumnos(item.id_evento, item.nombre_evento, item.inscritos || 0, item.cupo, card);
+});
 
 async function cargarEventos() {
     try {
-        const res = await fetch(`${API_URL}/eventos`);
+        const res = await FormTools.fetch(`${API_URL}/eventos`);
         const data = await res.json();
         todosLosEventos = Array.isArray(data) ? data : [];
         renderizarEventos();
@@ -233,22 +240,22 @@ function renderizarEventos() {
 
     todosLosEventos.forEach(evento => {
         // Procesar fecha para mostrar bonito
-        const fechaBD = new Date(evento.fecha_evento);
+        const fechaBD = FormTools.date(evento.fecha_evento);
         const fechaVisual = new Date(fechaBD.getTime() + fechaBD.getTimezoneOffset() * 60000);
         const fechaBonita = fechaVisual.toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
 
         const inscritos = evento.inscritos || 0;
         const cupo = evento.cupo || 0;
         const lleno = inscritos >= cupo;
-        const colorEstado = lleno ? "#f44336" : "#4caf50"; 
+        const colorEstado = lleno ? "#f44336" : "#4caf50";
         const textoEstado = lleno ? "LLENO" : "DISPONIBLE";
 
         const cardHTML = `
-            <div class="event-card" onclick="cargarAlumnos(${evento.id_evento}, '${evento.nombre_evento}', ${inscritos}, ${cupo}, this)">
-                <strong>${evento.nombre_evento}</strong>
+            <div class="event-card" data-evento="${FormTools.escapeHtml(evento.id_evento)}">
+                <strong>${FormTools.escapeHtml(evento.nombre_evento)}</strong>
                 <small>
-                    <span> ${fechaBonita}</span>
-                    <span style="color:${colorEstado}; font-weight:bold;">${textoEstado} (${inscritos}/${cupo})</span>
+                    <span> ${FormTools.escapeHtml(fechaBonita)}</span>
+                    <span style="color:${FormTools.escapeHtml(colorEstado)}; font-weight:bold;">${FormTools.escapeHtml(textoEstado)} (${FormTools.escapeHtml(inscritos)}/${FormTools.escapeHtml(cupo)})</span>
                 </small>
             </div>
         `;
@@ -265,10 +272,10 @@ async function cargarAlumnos(idEvento, nombreEvento, inscritos, cupo, cardElemen
     const headerInfo = document.getElementById("info-evento-seleccionado");
     headerInfo.style.display = "flex"; // Flex para que se separen título y cupo
     document.getElementById("titulo-evento-centro").textContent = nombreEvento;
-    
+
     const badge = document.getElementById("badge-cupo");
     badge.textContent = `Inscritos: ${inscritos} / ${cupo}`;
-    
+
     if (inscritos >= cupo) {
         badge.className = "status-badge bg-red";
     } else {
@@ -279,7 +286,7 @@ async function cargarAlumnos(idEvento, nombreEvento, inscritos, cupo, cardElemen
     listaContainer.innerHTML = '<p style="text-align:center; padding:40px; color:#666;">Cargando lista de asistencia...</p>';
 
     try {
-        const res = await fetch(`${API_URL}/inscripciones/evento/${idEvento}`);
+        const res = await FormTools.fetch(`${API_URL}/inscripciones/evento/${idEvento}`);
         const alumnos = await res.json();
         const listaLimpia = Array.isArray(alumnos) ? alumnos : [];
 
@@ -300,14 +307,30 @@ async function cargarAlumnos(idEvento, nombreEvento, inscritos, cupo, cardElemen
             // Agregamos un número de lista para que se vea más pro
             div.innerHTML = `
                 <div style="display:flex; gap:15px; align-items:center;">
-                    <span style="color:#999; font-weight:bold; width:20px;">${index + 1}.</span>
+                    <span style="color:#999; font-weight:bold; width:20px;">${FormTools.escapeHtml(index + 1)}.</span>
                     <div>
-                        <div class="student-name">${alu.nombre} ${alu.apellido}</div>
-                        <div class="student-meta"> ${alu.correo}</div>
+                        <div class="student-name">${FormTools.escapeHtml(alu.nombre)} ${FormTools.escapeHtml(alu.apellido)}</div>
+                        <div class="student-meta"> ${FormTools.escapeHtml(alu.correo)}</div>
                     </div>
                 </div>
-                <div class="student-control">NC: ${alu.no_control || 'S/N'}</div>
+                <div class="student-control">NC: ${FormTools.escapeHtml(alu.no_control || 'S/N')}</div>
             `;
+            const cancel = document.createElement("button");
+            cancel.type = "button";
+            cancel.textContent = "Cancelar inscripción";
+            cancel.addEventListener("click", async () => {
+                if (!confirm(`¿Deseas cancelar la inscripción de ${alu.nombre} ${alu.apellido}?`)) return;
+                try {
+                    await FormTools.fetch(`${API_URL}/inscripciones`, {
+                        method: "DELETE", headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ id_evento: idEvento, id_persona: alu.id_persona })
+                    });
+                    await cargarEventos();
+                    const current = todosLosEventos.find(evento => Number(evento.id_evento) === Number(idEvento));
+                    if (current) await cargarAlumnos(idEvento, nombreEvento, current.inscritos, current.cupo, null);
+                } catch (error) { FormTools.message(error.message); }
+            });
+            div.append(cancel);
             listaContainer.appendChild(div);
         });
 

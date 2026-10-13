@@ -8,6 +8,7 @@
     <link rel="shortcut icon" href="/images/logoITS.png" type="image/x-icon">
     <link rel="stylesheet" href="/css/normalize.css">
     <link rel="stylesheet" href="/css/estilos.css">
+  <script src="/js/form-tools.js"></script>
 </head>
 <body>
 
@@ -208,25 +209,21 @@
 
     <!-- Contenedor para mensajes visuales -->
     <div id="mensajeError" class="mensaje oculto"></div>
-    
+
     <div class="main-content role-management-view">
         <div class="form-container">
             <header>
                 <h2>Gestión de Roles</h2>
             </header>
-            
+
             <div class="paneles">
       <!-- Panel izquierdo -->
       <section class="panel">
         <label>Nombre del rol</label>
-        <input type="text" id="nombreRolInput" placeholder="Nombre del rol" maxlength="30">
+        <input type="text" id="nombreRolInput" placeholder="Nombre del rol" required maxlength="30">
 
         <label>Permisos del rol:</label>
-        <select id="selectPermiso">
-          <option>Seleccione el permiso</option>
-          <option>Administrador</option>
-          <option>Usuario</option>
-        </select>
+        <select id="selectPermiso"><option value="">Seleccione el permiso</option></select>
 
         <h3>Roles creados</h3>
         <table>
@@ -268,8 +265,8 @@
     </div>
   </main>
   <script>
-const API_URL = "http://localhost:3001/api/roles"; 
-const tablaRoles = document.querySelector("#tablaRoles"); 
+const API_URL = "/api/roles";
+const tablaRoles = document.querySelector("#tablaRoles");
 const inputNombre = document.querySelector("#nombreRolInput");
 const selectPermiso = document.querySelector("#selectPermiso");
 const btnCrear = document.querySelector("#btnCrear");
@@ -304,9 +301,9 @@ function cargarPermisos(permisos) {
 // Función principal para cargar la tabla de roles
 async function cargarRoles() {
     try {
-        const res = await fetch(API_URL);
+        const res = await FormTools.fetch(API_URL);
         if (!res.ok) throw new Error(`Error HTTP: ${res.status}`);
-        
+
         const data = await res.json();
         if (!data.success) throw new Error("API devolvió éxito falso.");
 
@@ -317,8 +314,8 @@ async function cargarRoles() {
         tablaRoles.innerHTML = "";
         data.roles.forEach(rol => {
             const fila = document.createElement("tr");
-            fila.innerHTML = `<td>${rol.nombre_rol}</td><td>${rol.permisos}</td>`;
-            
+            fila.innerHTML = `<td>${FormTools.escapeHtml(rol.nombre_rol)}</td><td>${FormTools.escapeHtml(rol.permisos)}</td>`;
+
             fila.addEventListener("click", () => {
                 rolSeleccionadoId = rol.id_rol;
                 inputNombre.value = rol.nombre_rol;
@@ -328,19 +325,19 @@ async function cargarRoles() {
             });
             tablaRoles.appendChild(fila);
         });
-        
+
     } catch (err) {
         console.error("Fallo al cargar roles:", err);
         mostrarMensaje("No se pudieron cargar los roles. Revisa el servidor.", "error");
     }
 }
 
-const API_USUARIOS_ROL = "http://localhost:3001/api/usuarios-con-rol";
+const API_USUARIOS_ROL = "/api/usuarios-con-rol";
 const tablaUsuariosRol = document.querySelector("#tablaUsuariosRol");
 
 async function cargarUsuariosConRol() {
     try {
-        const res = await fetch(API_USUARIOS_ROL);
+        const res = await FormTools.fetch(API_USUARIOS_ROL);
         if (!res.ok) throw new Error(`Error HTTP: ${res.status}`);
 
         const data = await res.json();
@@ -349,7 +346,7 @@ async function cargarUsuariosConRol() {
         tablaUsuariosRol.innerHTML = "";
         data.usuarios.forEach(u => {
             const fila = document.createElement("tr");
-            fila.innerHTML = `<td>${u.nombre}</td><td>${u.nombre_rol}</td>`;
+            fila.innerHTML = `<td>${FormTools.escapeHtml(u.nombre)}</td><td>${FormTools.escapeHtml(u.nombre_rol)}</td>`;
             tablaUsuariosRol.appendChild(fila);
         });
     } catch (err) {
@@ -369,7 +366,7 @@ btnBuscarUsuario.addEventListener("click", async () => {
     }
 
     try {
-        const res = await fetch(`http://localhost:3001/api/buscar-usuario?nombre=${encodeURIComponent(nombre)}`);
+        const res = await FormTools.fetch(`/api/buscar-usuario?nombre=${encodeURIComponent(nombre)}`);
         if (!res.ok) throw new Error(`Error HTTP: ${res.status}`);
 
         const data = await res.json();
@@ -386,7 +383,7 @@ btnBuscarUsuario.addEventListener("click", async () => {
 
         data.usuarios.forEach(u => {
             const fila = document.createElement("tr");
-            fila.innerHTML = `<td>${u.nombre}</td><td>${u.nombre_rol}</td>`;
+            fila.innerHTML = `<td>${FormTools.escapeHtml(u.nombre)}</td><td>${FormTools.escapeHtml(u.nombre_rol)}</td>`;
             tablaUsuariosRol.appendChild(fila);
         });
     } catch (err) {
@@ -409,7 +406,7 @@ btnCrear.addEventListener("click", async () => {
     if (!nombreRol || !permisos)
         return mostrarMensaje("Completa el nombre y selecciona un permiso.", "error");
 
-    const res = await fetch(API_URL, {
+    const res = await FormTools.fetch(API_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ nombreRol, permisos })
@@ -429,14 +426,14 @@ btnCrear.addEventListener("click", async () => {
 btnActualizar.addEventListener("click", async () => {
     if (!rolSeleccionadoId)
         return mostrarMensaje("Selecciona un rol primero.", "error");
-    
+
     const nombreRol = inputNombre.value;
     const permisos = selectPermiso.value;
 
     if (!nombreRol || !permisos)
         return mostrarMensaje("Completa el nombre y selecciona un permiso.", "error");
 
-    await fetch(`${API_URL}/${rolSeleccionadoId}`, {
+    await FormTools.fetch(`${API_URL}/${rolSeleccionadoId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ nombreRol, permisos })
@@ -449,10 +446,10 @@ btnActualizar.addEventListener("click", async () => {
 btnEliminar.addEventListener("click", async () => {
     if (!rolSeleccionadoId)
         return mostrarMensaje("Selecciona un rol primero.", "error");
-    
+
     if (!confirm("¿Estás seguro de que quieres eliminar este rol?")) return;
 
-    await fetch(`${API_URL}/${rolSeleccionadoId}`, { method: "DELETE" });
+    await FormTools.fetch(`${API_URL}/${rolSeleccionadoId}`, { method: "DELETE" });
     mostrarMensaje("Rol eliminado correctamente.", "exito");
     limpiarFormulario();
     cargarRoles();

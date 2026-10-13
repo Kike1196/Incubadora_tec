@@ -3,6 +3,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const hamburger = document.getElementById('hamburger');
     const sidebar = document.getElementById('sidebar');
 
+    if (!hamburger || !sidebar) return;
     hamburger.addEventListener('click', () => {
         sidebar.classList.toggle('active');
     });
@@ -22,6 +23,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnActualizar = document.getElementById("btnActualizar");
     const btnEliminar = document.getElementById("btnEliminar");
 
+    if (!form || !btnRegistrar || !btnActualizar || !btnEliminar) return;
     // Cargar tutorías previas del LocalStorage
     let tutorias = JSON.parse(localStorage.getItem("tutorias")) || [];
     let tutoríaSeleccionada = null;

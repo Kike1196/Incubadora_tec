@@ -170,6 +170,7 @@
       justify-content: center;
     }
   </style>
+  <script src="/js/form-tools.js"></script>
 </head>
 <body>
   <!-- ====== NAVBAR SUPERIOR ====== -->
@@ -212,18 +213,18 @@
     <main class="main">
       <h1>Reportes</h1>
       <div class="busqueda">
-        <input type="text" placeholder="Buscar reporte...">
+        <label for="buscarReporte">Buscar reporte</label><input id="buscarReporte" type="search" maxlength="150" placeholder="Buscar reporte...">
       </div>
 
       <div class="contenedor-reportes">
         <div class="panel">
           <h3>Vista de reporte</h3>
-          <p>Aquí aparecerá el contenido o vista previa del reporte seleccionado.</p>
+          <p>Selecciona un reporte del menú para consultar sus datos.</p>
         </div>
 
         <div class="panel">
           <h3>Resumen</h3>
-          <p>Datos generales o resumen visual de los reportes seleccionados.</p>
+          <p>Los reportes de emprendedores, proyectos y estadísticas se consultan en sus pantallas correspondientes.</p>
         </div>
       </div>
     </main>
@@ -234,6 +235,10 @@
   </footer>
 
   <script>
+    document.getElementById("buscarReporte").addEventListener("input", event => {
+      const filter = event.target.value.trim().toLocaleLowerCase("es");
+      document.querySelectorAll(".sidebar li").forEach(item => { item.hidden = !item.textContent.toLocaleLowerCase("es").includes(filter); });
+    });
     // === Control de navegación según rol guardado ===
     const rol = localStorage.getItem('rolUsuario') || 'coordinador';
 
@@ -252,7 +257,7 @@
     const btnProyectos = document.getElementById('btnProyectos');
     btnProyectos.addEventListener('click', e => {
       e.preventDefault();
-      window.location.href = `proyectos.html?rol=${rol}`;
+      window.location.href = "/emprendedor/proyectos.html";
     });
   </script>
 </body>

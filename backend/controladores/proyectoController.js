@@ -1,3 +1,8 @@
+const v = require("../lib/validation");
+const { handler, HttpError, sendError } = require("../lib/errors");
+const { transaction } = require("../lib/transaction");
+const { isStaff } = require("../lib/auth");
+const uploads = require("../lib/uploads");
 const { query } = require("../config/database");
 
 // ============================================================
@@ -5,206 +10,48 @@ const { query } = require("../config/database");
 // ============================================================
 const obtenerProyectos = async (req, res) => {
   try {
-    const rows = await query("SELECT * FROM proyecto");
+    const rows = await query("SELECT id_proyecto, id_usuario, nombre_proyecto, descripcion, fecha_inicio, estatus, progreso FROM proyecto" + (isStaff(req) ? "" : " WHERE id_usuario = ? OR id_proyecto IN (SELECT id_proyecto FROM persona_has_proyecto WHERE id_persona = ?)"), isStaff(req) ? [] : [req.user.id_usuario, req.user.id_persona]);
     res.json(rows);
   } catch (error) {
-    console.error("Error al obtener proyectos:", error);
-    res.status(500).json({
-      mensaje: "Error al obtener proyectos"
-    });
+
+    sendError(res, error);
   }
 };
 
 // ============================================================
 // CREAR NUEVO PROYECTO
 // ============================================================
-const crearProyecto = async (req, res) => {
-  try {
-    console.log("Iniciando creación de proyecto...");
-
-    if (!req.body) {
-      console.log("Body vacío");
-      return res.status(400).json({
-        mensaje: "No se recibieron datos"
-      });
+const crearProyecto = handler(async (req, res) => {
+  v.shape(req.body, ["id_usuario", "nombre_proyecto", "descripcion", "archivoBase64", "socios"]);
+  if (req.body.id_usuario !== undefined && v.integer(req.body.id_usuario, "id_usuario") !== Number(req.user.id_usuario)) throw new HttpError(403, "No puedes crear proyectos a nombre de otra persona.");
+  const nombre = v.text(req.body.nombre_proyecto, "nombre_proyecto", 150);
+  const descripcion = v.text(req.body.descripcion, "descripcion", 16000, false);
+  const archivo = uploads.decode(req.body.archivoBase64);
+  const socios = req.body.socios === undefined ? [] : req.body.socios;
+  if (!Array.isArray(socios) || socios.length > 100) v.invalid("socios", "La lista de socios no es válida (máximo 100).");
+  const ids = socios.map(socio => {
+    v.shape(socio, ["id_persona", "nombre"]);
+    if (socio.nombre !== undefined) v.text(socio.nombre, "nombre", 201);
+    return v.integer(socio.id_persona, "id_persona");
+  });
+  if (new Set(ids).size !== ids.length) throw new HttpError(409, "No puedes agregar el mismo socio dos veces.");
+  const id_proyecto = await transaction(async execute => {
+    for (const id of ids) {
+      if (!(await execute("SELECT id_persona FROM persona WHERE id_persona = ?", [id])).length) v.invalid("socios", "Uno de los socios seleccionados no existe.");
     }
+    const result = await execute("INSERT INTO proyecto (id_usuario, nombre_proyecto, descripcion, formato_registro, fecha_inicio, estatus, progreso) VALUES (?, ?, ?, ?, CURDATE(), 'Pendiente', 0)", [req.user.id_usuario, nombre, descripcion, archivo]);
+    for (const id of ids) await execute("INSERT INTO persona_has_proyecto (id_proyecto, id_persona) VALUES (?, ?)", [result.insertId, id]);
+    return result.insertId;
+  });
+  res.status(201).json({ success: true, mensaje: "Proyecto creado con éxito", id_proyecto });
+});
 
-    const {
-      id_usuario,
-      nombre_proyecto,
-      descripcion,
-      formato_registro,
-      archivoBase64,
-      socios
-    } = req.body;
-
-    console.log(
-      "Tamaño del archivo base64:",
-      archivoBase64 ? archivoBase64.length : 0
-    );
-
-    // ========================================================
-    // VALIDACIONES
-    // ========================================================
-
-    if (!id_usuario || !nombre_proyecto) {
-      return res.status(400).json({
-        mensaje: "Faltan datos obligatorios del proyecto"
-      });
-    }
-
-    // ========================================================
-    // CONVERTIR ARCHIVO BASE64 A BUFFER
-    // ========================================================
-
-    let archivoBuffer = null;
-
-    if (archivoBase64 && archivoBase64.length > 0) {
-
-      // Aproximadamente 10 MB
-      if (archivoBase64.length > 10 * 1024 * 1024) {
-        return res.status(413).json({
-          mensaje: "Archivo demasiado grande. Máximo 10MB"
-        });
-      }
-
-      try {
-        archivoBuffer = Buffer.from(archivoBase64, "base64");
-
-        console.log(
-          "Archivo convertido a buffer:",
-          archivoBuffer.length,
-          "bytes"
-        );
-
-      } catch (error) {
-        console.error(
-          "Error convirtiendo archivo:",
-          error
-        );
-
-        return res.status(400).json({
-          mensaje: "Error en el formato del archivo"
-        });
-      }
-    }
-
-    // ========================================================
-    // INSERTAR PROYECTO
-    // ========================================================
-
-    console.log("Insertando proyecto en la base de datos...");
-
-    /*
-     * IMPORTANTE:
-     *
-     * progreso es TINYINT UNSIGNED en schema.sql.
-     *
-     * Por eso debe ser 0 y NO '0%'.
-     */
-
-    const result = await query(
-      `
-      INSERT INTO proyecto
-      (
-        id_usuario,
-        nombre_proyecto,
-        descripcion,
-        formato_registro,
-        fecha_inicio,
-        estatus,
-        progreso
-      )
-      VALUES (?, ?, ?, ?, CURDATE(), 'Pendiente', 0)
-      `,
-      [
-        id_usuario,
-        nombre_proyecto,
-        descripcion || null,
-        archivoBuffer
-      ]
-    );
-
-    const idProyecto = result.insertId;
-
-    console.log(
-      "Proyecto creado con ID:",
-      idProyecto
-    );
-
-    // ========================================================
-    // INSERTAR SOCIOS
-    // ========================================================
-
-    if (Array.isArray(socios) && socios.length > 0) {
-
-      console.log(
-        "Insertando socios:",
-        socios.length
-      );
-
-      for (const socio of socios) {
-
-        if (!socio.id_persona) {
-          console.warn(
-            "Socio ignorado porque no tiene id_persona:",
-            socio
-          );
-          continue;
-        }
-
-        await query(
-          `
-          INSERT INTO persona_has_proyecto
-          (
-            id_proyecto,
-            id_persona
-          )
-          VALUES (?, ?)
-          `,
-          [
-            idProyecto,
-            socio.id_persona
-          ]
-        );
-      }
-    }
-
-    // ========================================================
-    // RESPUESTA
-    // ========================================================
-
-    res.status(201).json({
-      mensaje: "Proyecto creado con éxito",
-      id_proyecto: idProyecto
-    });
-
-  } catch (error) {
-
-    console.error(
-      "Error al crear proyecto:",
-      error
-    );
-
-    res.status(500).json({
-      mensaje: "Error al crear proyecto",
-      error: error.message
-    });
-  }
-};
-
-// ============================================================
-// OBTENER ARCHIVO DEL PROYECTO
-// ============================================================
 const obtenerArchivo = async (req, res) => {
   try {
 
     const { id } = req.params;
 
-    console.log(
-      "Solicitando archivo del proyecto ID:",
-      id
-    );
+
 
     const rows = await query(
       `
@@ -217,16 +64,11 @@ const obtenerArchivo = async (req, res) => {
       [id]
     );
 
-    console.log(
-      "Resultado SQL:",
-      rows
-    );
+
 
     if (!rows || rows.length === 0) {
 
-      console.warn(
-        "No se encontró el proyecto con ese ID"
-      );
+
 
       return res.status(404).send(
         "Proyecto no encontrado"
@@ -235,15 +77,9 @@ const obtenerArchivo = async (req, res) => {
 
     const archivo = rows[0].formato_registro;
 
-    const nombreProyecto =
-      rows[0].nombre_proyecto ||
-      `proyecto_${id}`;
-
     if (!archivo) {
 
-      console.warn(
-        "El proyecto no tiene archivo adjunto"
-      );
+
 
       return res.status(404).send(
         "No hay archivo adjunto para este proyecto"
@@ -254,62 +90,7 @@ const obtenerArchivo = async (req, res) => {
     // DETECTAR TIPO MIME
     // ========================================================
 
-    let tipoMime =
-      "application/octet-stream";
-
-    const encabezado =
-      archivo.slice(0, 4).toString("hex");
-
-    if (
-      encabezado.startsWith("25504446")
-    ) {
-
-      // PDF
-      tipoMime =
-        "application/pdf";
-
-    } else if (
-      encabezado === "504b0304"
-    ) {
-
-      // DOCX
-      tipoMime =
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-
-    } else if (
-      encabezado.startsWith("d0cf")
-    ) {
-
-      // DOC antiguo
-      tipoMime =
-        "application/msword";
-    }
-
-    // ========================================================
-    // EXTENSIÓN
-    // ========================================================
-
-    let extension = "bin";
-
-    if (tipoMime === "application/pdf") {
-      extension = "pdf";
-
-    } else if (
-      tipoMime ===
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-    ) {
-      extension = "docx";
-
-    } else if (
-      tipoMime === "application/msword"
-    ) {
-      extension = "doc";
-    }
-
-    console.log(
-      `Enviando archivo (${tipoMime}) del proyecto "${nombreProyecto}"`
-    );
-
+    const { mime: tipoMime, ext: extension } = uploads.detect(archivo);
     res.setHeader(
       "Content-Type",
       tipoMime
@@ -317,21 +98,18 @@ const obtenerArchivo = async (req, res) => {
 
     res.setHeader(
       "Content-Disposition",
-      `attachment; filename="${nombreProyecto}.${extension}"`
+      `attachment; filename="proyecto_${id}.${extension}"`
     );
 
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "no-store");
     res.send(archivo);
 
   } catch (error) {
 
-    console.error(
-      "Error al obtener archivo:",
-      error
-    );
 
-    res.status(500).send(
-      "Error interno al obtener el archivo"
-    );
+
+    sendError(res, error);
   }
 };
 
@@ -349,25 +127,21 @@ const buscarProyecto = async (req, res) => {
 
     const rows = await query(
       `
-      SELECT *
+      SELECT id_proyecto, id_usuario, nombre_proyecto, descripcion, fecha_inicio, estatus, progreso
       FROM proyecto
-      WHERE nombre_proyecto LIKE ?
+      WHERE nombre_proyecto LIKE ? AND (? = 1 OR id_usuario = ? OR id_proyecto IN
+        (SELECT id_proyecto FROM persona_has_proyecto WHERE id_persona = ?))
       `,
-      [`%${titulo}%`]
+      [`%${titulo}%`, isStaff(req) ? 1 : 0, req.user.id_usuario, req.user.id_persona]
     );
 
     res.json(rows);
 
   } catch (error) {
 
-    console.error(
-      "Error al buscar proyecto:",
-      error
-    );
 
-    res.status(500).json({
-      mensaje: "Error al buscar proyecto"
-    });
+
+    sendError(res, error);
   }
 };
 
@@ -406,14 +180,9 @@ const eliminarProyecto = async (req, res) => {
 
   } catch (error) {
 
-    console.error(
-      "Error al eliminar proyecto:",
-      error
-    );
 
-    res.status(500).json({
-      mensaje: "Error al eliminar proyecto"
-    });
+
+    sendError(res, error);
   }
 };
 
@@ -465,14 +234,9 @@ const obtenerUsuarios = async (req, res) => {
 
   } catch (error) {
 
-    console.error(
-      "Error al obtener usuarios:",
-      error
-    );
 
-    res.status(500).json({
-      mensaje: "Error al obtener usuarios"
-    });
+
+    sendError(res, error);
   }
 };
 
@@ -491,20 +255,14 @@ const obtenerProyectosPorUsuario = async (req, res) => {
 
     const { id_usuario } = req.params;
 
-    console.log(
-      "Recibido id_usuario:",
-      id_usuario
-    );
+
 
     if (
       !id_usuario ||
       isNaN(id_usuario)
     ) {
 
-      console.log(
-        "id_usuario inválido:",
-        id_usuario
-      );
+
 
       return res.status(400).json({
         mensaje: "id_usuario inválido"
@@ -527,20 +285,14 @@ const obtenerProyectosPorUsuario = async (req, res) => {
       [id_usuario]
     );
 
-    console.log(
-      "Resultado de la consulta del rol:",
-      resultRol
-    );
+
 
     if (
       !Array.isArray(resultRol) ||
       resultRol.length === 0
     ) {
 
-      console.log(
-        "No se encontró usuario:",
-        id_usuario
-      );
+
 
       return res.status(404).json({
         mensaje: "Usuario no encontrado"
@@ -551,20 +303,15 @@ const obtenerProyectosPorUsuario = async (req, res) => {
       resultRol[0].nombre_rol
         ?.toLowerCase();
 
-    console.log(
-      "Rol detectado:",
-      rol
-    );
+
 
     // ========================================================
     // COORDINADOR
     // ========================================================
 
-    if (rol === "coordinador") {
+    if (isStaff(req)) {
 
-      console.log(
-        "Cargando todos los proyectos..."
-      );
+
 
       const proyectos = await query(
         `
@@ -586,10 +333,7 @@ const obtenerProyectosPorUsuario = async (req, res) => {
         `
       );
 
-      console.log(
-        "Proyectos encontrados:",
-        proyectos.length
-      );
+
 
       return res.json(proyectos);
     }
@@ -598,10 +342,7 @@ const obtenerProyectosPorUsuario = async (req, res) => {
     // EMPRENDEDOR / SOCIO
     // ========================================================
 
-    console.log(
-      "Cargando proyectos del usuario o donde es socio:",
-      id_usuario
-    );
+
 
     const proyectos = await query(
       `
@@ -636,29 +377,17 @@ const obtenerProyectosPorUsuario = async (req, res) => {
       ]
     );
 
-    console.log(
-      "Proyectos encontrados:",
-      proyectos.length
-    );
+
 
     res.json(proyectos);
 
   } catch (error) {
 
-    console.error(
-      "ERROR DETALLADO al obtener proyectos:",
-      error.message
-    );
 
-    console.error(
-      error.stack
-    );
 
-    res.status(500).json({
-      mensaje:
-        "Error al obtener proyectos del usuario",
-      error: error.message
-    });
+
+
+    sendError(res, error);
   }
 };
 
@@ -674,13 +403,7 @@ const actualizarEstatusProyecto = async (req, res) => {
       estatus
     } = req.body;
 
-    console.log(
-      "Datos recibidos en PUT /proyectos/estatus:",
-      {
-        id_proyecto,
-        estatus
-      }
-    );
+
 
     if (
       !id_proyecto ||
@@ -706,10 +429,7 @@ const actualizarEstatusProyecto = async (req, res) => {
       ]
     );
 
-    console.log(
-      "Resultado del UPDATE:",
-      result
-    );
+
 
     if (
       result.affectedRows === 0
@@ -730,16 +450,9 @@ const actualizarEstatusProyecto = async (req, res) => {
 
   } catch (error) {
 
-    console.error(
-      "Error al actualizar estatus:",
-      error
-    );
 
-    res.status(500).json({
-      success: false,
-      mensaje:
-        "Error al actualizar estatus del proyecto"
-    });
+
+    sendError(res, error);
   }
 };
 

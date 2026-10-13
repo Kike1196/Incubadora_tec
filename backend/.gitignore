@@ -1,12 +1,32 @@
 # Ignorar dependencias de Node.js
 node_modules/
+.next/
+dist/
+build/
 
 # Ignorar archivos de configuración privada
 .env
+.env.local
+.env.*.local
 
 # Ignorar logs y archivos temporales
 *.log
 .DS_Store
+Thumbs.db
+.test-mysql-*/
+.test-browser-*/
 
 # Ignorar backups o archivos de VSCode
 .vscode/
+
+# Python
+__pycache__/
+.venv/
+venv/
+
+# Java
+target/
+.gradle/
+
+# IDE
+.idea/

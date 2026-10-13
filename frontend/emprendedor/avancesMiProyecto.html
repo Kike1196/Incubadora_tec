@@ -613,11 +613,11 @@
       .main-container {
         flex-direction: column;
       }
-      
+
       .sidebar {
         width: 100%;
       }
-      
+
       .detalle-grid {
         grid-template-columns: 1fr;
       }
@@ -629,27 +629,28 @@
         align-items: flex-start;
         gap: 15px;
       }
-      
+
       .search-container {
         flex-direction: column;
       }
-      
+
       .proyectos-grid {
         grid-template-columns: 1fr;
       }
-      
+
       .detalle-header {
         flex-direction: column;
         align-items: flex-start;
         gap: 15px;
       }
-      
+
       .detalle-actions {
         width: 100%;
         justify-content: flex-start;
       }
     }
   </style>
+  <script src="/js/form-tools.js"></script>
 </head>
 
 <body>
@@ -705,7 +706,7 @@
   <script>
     const id_usuario = localStorage.getItem("id_usuario");
 
-    const API_BASE = "http://localhost:3001/api/reportes/proyectos";
+    const API_BASE = "/api/reportes/proyectos";
 
     const contenedor = document.getElementById('contenedor');
     const inputBusqueda = document.getElementById('inputBusqueda');
@@ -716,14 +717,14 @@
 
       ;
 
-   
+
 
     // -------------------- INICIO --------------------
     async function init() {
         try {
             mostrarCargando("Cargando tus proyectos...");
 
-            const res = await fetch(`${API_BASE}/usuario/${id_usuario}`);
+            const res = await FormTools.fetch(`${API_BASE}/usuario/${id_usuario}`);
             const json = await res.json();
 
           //const proyectos = await getProyectosDeUsuario();
@@ -753,7 +754,7 @@
         }
 
         contenedor.innerHTML = `
-            <h2 style="color: var(--primary); margin-bottom: 20px;">Mis Proyectos (${lista.length})</h2>
+            <h2 style="color: var(--primary); margin-bottom: 20px;">Mis Proyectos (${FormTools.escapeHtml(lista.length)})</h2>
             <div class="proyectos-grid" id="listaProyectos">
                 ${lista.map((p, index) => crearTarjetaProyecto(p, index)).join("")}
             </div>
@@ -781,31 +782,31 @@
     function crearTarjetaProyecto(proyecto, index) {
         const statusClass = getStatusClass(proyecto.estatus);
         const progressWidth = parseInt(proyecto.progreso) || 0;
-        
+
         return `
-            <div class="proyecto-card" id="proyecto-${index}">
+            <div class="proyecto-card" id="proyecto-${FormTools.escapeHtml(index)}">
                 <div class="proyecto-header">
-                    <h3 class="proyecto-title">${proyecto.nombre_proyecto}</h3>
-                    <span class="proyecto-status ${statusClass}">${proyecto.estatus || 'Sin estado'}</span>
+                    <h3 class="proyecto-title">${FormTools.escapeHtml(proyecto.nombre_proyecto)}</h3>
+                    <span class="proyecto-status ${FormTools.escapeHtml(statusClass)}">${FormTools.escapeHtml(proyecto.estatus || 'Sin estado')}</span>
                 </div>
-                
+
                 <div class="proyecto-info">
                     <div class="proyecto-info-item">
-                        📅 <span>Inicio: ${new Date(proyecto.fecha_inicio).toLocaleDateString()}</span>
+                        📅 <span>Inicio: ${FormTools.escapeHtml(FormTools.date(proyecto.fecha_inicio).toLocaleDateString())}</span>
                     </div>
                     <div class="proyecto-info-item">
-                        📝 <span>${proyecto.descripcion?.substring(0, 60) || 'Sin descripción'}...</span>
+                        📝 <span>${FormTools.escapeHtml(proyecto.descripcion?.substring(0, 60) || 'Sin descripción')}...</span>
                     </div>
                 </div>
-                
+
                 <div class="progreso-bar">
-                    <div class="progreso-fill" style="width: ${progressWidth}%"></div>
+                    <div class="progreso-fill" style="width: ${FormTools.escapeHtml(progressWidth)}%"></div>
                 </div>
-                <div class="progreso-text">Progreso: ${progressWidth}%</div>
-                
-                <button 
+                <div class="progreso-text">Progreso: ${FormTools.escapeHtml(progressWidth)}%</div>
+
+                <button
                     class="btn btn-primary btn-ver-detalle"
-                    data-id="${proyecto.id_proyecto}"
+                    data-id="${FormTools.escapeHtml(proyecto.id_proyecto)}"
                     style="width: 100%; margin-top: 15px;">
                  Ver Detalles
                 </button>
@@ -823,20 +824,20 @@
     // -------------------- SELECCIONAR PROYECTO --------------------
     async function seleccionarProyecto(id_proyecto) {
        mostrarCargando("Cargando información del proyecto...");
-        console.log("👉 ID RECIBIDO EN seleccionarProyecto:", id_proyecto, typeof id_proyecto);
+
         try {
-            const resProyecto = await fetch(`${API_BASE}/${id_proyecto}`);
-           // const resAvances = await fetch(`${API_BASE}/emprendedor/proyectos/${id_proyecto}/avances`);
-             
-            const resAvances = await fetch(
-             `http://localhost:3001/api/reportes/emprendedor/proyectos/${id_proyecto}/avances`
+            const resProyecto = await FormTools.fetch(`${API_BASE}/${id_proyecto}`);
+           // const resAvances = await FormTools.fetch(`${API_BASE}/emprendedor/proyectos/${id_proyecto}/avances`);
+
+            const resAvances = await FormTools.fetch(
+             `/api/reportes/emprendedor/proyectos/${id_proyecto}/avances`
             );
 
             const pj = await resProyecto.json();
             const av = await resAvances.json();
-          
-             console.log("RESP PROYECTO ===>", pj);
-            console.log("RESP AVANCES ===>", av);
+
+
+
 
             if (!pj.success || !pj.data) {
                 throw new Error("Proyecto no válido");
@@ -844,10 +845,10 @@
 
             proyectoSeleccionado = pj.data;
             proyectoSeleccionado.avances = av.success ? av.data : [];
-            
-            console.log("PROYECTO SELECCIONADO ===>", proyectoSeleccionado);
 
-             
+
+
+
             mostrarDetalleProyecto(proyectoSeleccionado);
 
         } catch (e) {
@@ -860,86 +861,86 @@
     function mostrarDetalleProyecto(proyecto) {
         const statusClass = getStatusClass(proyecto.estatus);
         const progressWidth = parseInt(proyecto.progreso) || 0;
-        
+
         contenedor.innerHTML = `
             <div class="detalle-proyecto">
                 <div class="detalle-header">
-                    <h2 class="detalle-title">${proyecto.nombre_proyecto}</h2>
+                    <h2 class="detalle-title">${FormTools.escapeHtml(proyecto.nombre_proyecto)}</h2>
                     <div class="detalle-actions">
                         <button class="btn btn-secondary" onclick="volverALista()">← Volver</button>
                         <button class="btn btn-success" onclick="descargarExcel()">📄 Descargar Excel</button>
                     </div>
                 </div>
-                
+
                 <div class="detalle-grid">
                     <div>
                         <div class="detalle-info">
                             <div class="info-item">
                                 <div class="info-label">Descripción</div>
-                                <div class="info-value">${proyecto.descripcion || 'Sin descripción'}</div>
+                                <div class="info-value">${FormTools.escapeHtml(proyecto.descripcion || 'Sin descripción')}</div>
                             </div>
-                            
+
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
                                 <div class="info-item">
                                     <div class="info-label">Estado</div>
-                                    <div class="info-value"><span class="proyecto-status ${statusClass}">${proyecto.estatus || 'Sin estado'}</span></div>
+                                    <div class="info-value"><span class="proyecto-status ${FormTools.escapeHtml(statusClass)}">${FormTools.escapeHtml(proyecto.estatus || 'Sin estado')}</span></div>
                                 </div>
-                                
+
                                 <div class="info-item">
                                     <div class="info-label">Progreso</div>
                                     <div class="info-value">
                                         <div style="display: flex; align-items: center; gap: 10px;">
                                             <div style="flex: 1;">
                                                 <div class="progreso-bar">
-                                                    <div class="progreso-fill" style="width: ${progressWidth}%"></div>
+                                                    <div class="progreso-fill" style="width: ${FormTools.escapeHtml(progressWidth)}%"></div>
                                                 </div>
                                             </div>
-                                            <div style="font-weight: bold;">${progressWidth}%</div>
+                                            <div style="font-weight: bold;">${FormTools.escapeHtml(progressWidth)}%</div>
                                         </div>
                                     </div>
                                 </div>
                             </div>
-                            
+
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
                                 <div class="info-item">
                                     <div class="info-label">Fecha de Inicio</div>
-                                    <div class="info-value">${new Date(proyecto.fecha_inicio).toLocaleDateString()}</div>
+                                    <div class="info-value">${FormTools.escapeHtml(FormTools.date(proyecto.fecha_inicio).toLocaleDateString())}</div>
                                 </div>
-                                
-                                
+
+
                             </div>
                         </div>
-                        
+
                         <!-- Formulario para agregar hito -->
                         <div class="form-section">
                             <h3 class="form-title">➕ Agregar Nuevo Hito</h3>
                             <div class="form-group">
                                 <label for="inputHito">Título del Hito</label>
-                                <input type="text" id="inputHito" class="form-control" placeholder="Ej: Completado prototipo inicial">
+                                <input type="text" id="inputHito" class="form-control" placeholder="Ej: Completado prototipo inicial" required maxlength="150">
                             </div>
                             <div class="form-group">
                                 <label for="inputNotas">Descripción</label>
-                                <textarea id="inputNotas" class="form-control" placeholder="Describe los detalles de este hito..."></textarea>
+                                <textarea id="inputNotas" class="form-control" placeholder="Describe los detalles de este hito..." maxlength="16000"></textarea>
                             </div>
                             <button class="btn btn-success" onclick="guardarHito()">
                                 💾 Guardar Hito
                             </button>
                         </div>
-                        
+
                         <!-- Lista de hitos -->
                         <div class="hitos-list">
                             <h3 class="hitos-title">📋 Historial de Hitos</h3>
                             ${generarListaHitosHTML(proyecto.avances)}
                         </div>
                     </div>
-                    
+
                     <!-- Formulario de comentarios -->
                     <div>
                         <div class="form-section">
                             <h3 class="form-title">💬 Enviar Comentario al Coordinador</h3>
                             <div class="form-group">
                                 <label for="inputComentario">Tu Comentario</label>
-                                <textarea id="inputComentario" class="form-control" placeholder="Escribe tu pregunta, comentario o solicitud aquí..."></textarea>
+                                <textarea id="inputComentario" class="form-control" placeholder="Escribe tu pregunta, comentario o solicitud aquí..." maxlength="16000"></textarea>
                             </div>
                             <button class="btn btn-primary" onclick="enviarComentario()">
                                 ✉️ Enviar Comentario
@@ -973,11 +974,11 @@
           return avances.map(a => `
              <div class="hito-item">
             <div class="hito-header">
-              <strong>${a.hitos}</strong>
-               <span>${new Date(a.fecha_creacion).toLocaleDateString()}</span>
+              <strong>${FormTools.escapeHtml(a.hitos)}</strong>
+               <span>${FormTools.escapeHtml(FormTools.date(a.fecha_creacion).toLocaleDateString())}</span>
             </div>
-           <p>${a.notas}</p>
-          <small>Por: ${a.nombre} ${a.apellido}</small>
+           <p>${FormTools.escapeHtml(a.notas)}</p>
+          <small>Por: ${FormTools.escapeHtml(a.nombre)} ${FormTools.escapeHtml(a.apellido)}</small>
              </div>
   `).join("");
     }
@@ -999,7 +1000,7 @@
         }
 
         try {
-            const res =await fetch ( `http://localhost:3001/api/reportes/proyectos/${proyectoSeleccionado.id_proyecto}/avances`,
+            const res =await fetch ( `/api/reportes/proyectos/${proyectoSeleccionado.id_proyecto}/avances`,
              {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -1038,14 +1039,14 @@
         }
 
         try {
-            const res = await fetch(`${API_BASE}/${proyectoSeleccionado.id_proyecto}/comentarios`, {
-                        
+            const res = await FormTools.fetch(`${API_BASE}/${proyectoSeleccionado.id_proyecto}/comentarios`, {
+
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ 
+                body: JSON.stringify({
                     id_proyecto: proyectoSeleccionado.id_proyecto,
-                    comentario, 
-                    id_usuario_emisor: id_usuario 
+                    comentario,
+                    id_usuario_emisor: id_usuario
                 }),
             });
 
@@ -1086,7 +1087,7 @@
         }
 
         try {
-            const res = await fetch(`${API_BASE}/buscar/${nombre}?id_usuario=${id_usuario}`);
+            const res = await FormTools.fetch(`${API_BASE}/buscar/${nombre}?id_usuario=${id_usuario}`);
             const json = await res.json();
 
             if (!json.success) {
@@ -1105,14 +1106,14 @@
     // -------------------- UTILIDADES --------------------
     function mostrarMensaje(text, tipo = "info") {
         const className = tipo === "error" ? "mensaje-error" : "mensaje-info";
-        contenedor.innerHTML = `<div class="${className}">${text}</div>`;
+        contenedor.innerHTML = `<div class="${FormTools.escapeHtml(className)}">${FormTools.escapeHtml(text)}</div>`;
     }
 
     function mostrarCargando(text) {
         contenedor.innerHTML = `
             <div class="mensaje-info">
                 <div style="font-size: 20px; margin-bottom: 10px;">⏳ Cargando...</div>
-                <p>${text}</p>
+                <p>${FormTools.escapeHtml(text)}</p>
             </div>
         `;
     }
