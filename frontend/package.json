@@ -1,0 +1,28 @@
+{
+  "name": "incubadora-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test:browser": "node scripts/browser-smoke.cjs",
+    "check:interfaces": "node scripts/check-interfaces.mjs",
+    "test": "node scripts/schedule.test.mjs && node scripts/registration-draft.test.mjs && node scripts/registration-phone.test.mjs && node scripts/form-validation.test.mjs && node scripts/design-tokens.test.mjs && npm run check:interfaces"
+  },
+  "dependencies": {
+    "axios": "^1.6.7",
+    "jwt-decode": "^4.0.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "react-router-dom": "^6.22.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.2.1",
+    "autoprefixer": "^10.4.17",
+    "postcss": "^8.4.35",
+    "tailwindcss": "^3.4.1",
+    "vite": "^5.1.4"
+  }
+}

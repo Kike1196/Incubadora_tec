@@ -1,0 +1,23 @@
+# Entornos
+.local/
+backend/venv/
+backend/.env
+backend/.aws-documentos-session.json
+backend/.env.example
+frontend/node_modules/
+frontend/dist/
+frontend/.test-browser-*/
+frontend/.env
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Docker
+docker-compose.override.yml
+
+# Editor / SO
+.vscode/
+.idea/
+.DS_Store
