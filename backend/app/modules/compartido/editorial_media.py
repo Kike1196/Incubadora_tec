@@ -1,26 +1,23 @@
 from datetime import datetime
 from io import BytesIO
-import logging
 import warnings
 from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, Response
 from PIL import Image, ImageOps, UnidentifiedImageError
-from botocore.exceptions import BotoCoreError, ClientError
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Publication, Evento, EditorialImage, RolUsuario
 from app.auth.security import require_role, get_current_user
-from app.document_storage import store_bytes, read_bytes, s3_client
+from app.document_storage import store_bytes, read_bytes
 from app.schemas.validation import valid_text
 
 router = APIRouter(tags=['imagenes'])
 admin = Depends(require_role(RolUsuario.admin))
 Kind = Literal['publication', 'event']
 LIMIT = 8 * 1024 * 1024
-logger = logging.getLogger(__name__)
 
 
 def metadata(image):
@@ -135,14 +132,9 @@ def protected_image(key: UUID, db: Session = Depends(get_db), user=Depends(get_c
 
 
 @router.delete('/admin/media/{key}', dependencies=[admin])
+
 def remove(key: UUID, db: Session = Depends(get_db)):
     item = image_record(db, key)
-    bucket, storage_key = item.bucket, item.clave_archivo
     db.delete(item)
     db.commit()
-    if bucket != 'postgres-local':
-        try:
-            s3_client().delete_object(Bucket=bucket, Key=storage_key)
-        except (BotoCoreError, ClientError):
-            logger.error('Could not remove retired editorial object: bucket=%s key=%s', bucket, storage_key)
     return {'removed': True}

@@ -1,11 +1,8 @@
 # Modulos de Incubadora
-
 ## Alcance verificado
-
 Las rutas autenticadas utilizan la API y PostgreSQL. La aplicacion publica
 no expone rutas de vista previa. El boletin se administra desde coordinacion;
 ver [gestion del boletin](boletin.md).
-
 | Modulo | Operaciones | Comprobacion |
 |---|---|---|
 | Usuarios y roles | Alta, edicion, acceso por rol, proteccion de cuenta propia y cuentas con historial | HTTP; no se permite degradar a un coordinador con tutorias confirmadas |
@@ -17,12 +14,9 @@ ver [gestion del boletin](boletin.md).
 | Pagos | Consulta de movimientos y comprobantes de prueba | Pruebas locales de pago simulado y reembolso; los cobros reales siguen deshabilitados |
 | Innovación | Borrador, edición, envío a revisión, observaciones, correcciones, aprobación/rechazo, etapas y exportación CSV | HTTP; propiedad, duplicados, estados desactualizados, historial y avance Local → Regional → Nacional |
 | Asistencia y constancias | Confirmación/corrección de asistencia y descarga PDF por participante o coordinación | HTTP; no se emiten sin asistencia ni para otro participante; revisión visual de nombres largos |
-
 No se afirma que exista una pasarela de pagos real. Hace falta elegir y configurar
 un proveedor, validar su notificacion de pago y conciliacion antes de habilitar cobros.
-
 ## Reglas de uso
-
 - Los horarios de eventos y tutorias corresponden a `America/Mexico_City`,
   independientemente de la zona del servidor o del navegador.
 - No se puede reservar una tutoria ni inscribirse en un evento que ya comenzo.
@@ -52,40 +46,29 @@ un proveedor, validar su notificacion de pago y conciliacion antes de habilitar 
   descargas; no puede invalidar copias descargadas previamente.
 - Una inscripción con asistencia confirmada no se cancela ni elimina. Primero
   coordinación debe corregir la asistencia si fue registrada por error.
-
 ## Verificacion reproducible
-
 ```powershell
 docker compose exec -T backend python -m unittest discover -s tests -v
 docker compose exec -T frontend npm test
 docker compose exec -T frontend npm run build
 ```
-
 Las pruebas HTTP crean y eliminan una base PostgreSQL temporal. No requieren
 credenciales de usuarios reales ni modifican la base de desarrollo.
-
 La verificación local del 6 de octubre de 2026 incluye 21 pruebas de backend,
 pruebas de horarios, borradores y teléfonos, 53 páginas y 49 enlaces de interfaz,
 controles de propuestas y asistencia, y compilación de producción. Las constancias
 PDF se renderizan y revisan con nombres normales, largos y caracteres especiales.
 La imagen final de producción también pasó las 21 pruebas de backend. La
-validación de estos cambios en AWS pasó el 6 de octubre de 2026 mediante
-`./scripts/verify-aws.ps1 -PortalFlow`: RDS con TLS, identidad del rol ECS,
-S3 cifrado, flujos del portal, Innovación, asistencia y constancias privadas.
 La revisión interactiva en navegador sigue pendiente; la conexión al navegador
 falló durante la sesión de implementación. Las comprobaciones de interfaz son
 de renderizado y HTTP, no de interacción con clics en un navegador.
-
 Antes de ejecutar esta versión en un entorno existente, instalar las dependencias
 actualizadas del backend y ejecutar `alembic upgrade head`. La migración
 `073dc19b5210` añade los campos de asistencia y conserva las inscripciones previas
 sin asistencia confirmada. En Docker, reconstruir backend incorpora ReportLab.
-
-Para comprobar el despliegue, `./scripts/verify-aws.ps1 -PortalFlow` prueba por HTTPS
+Para comprobar flujos localmente, usa la guía de uso local y `scripts/verify-design-local.ps1`.
 cuentas temporales, registro, documentos privados, avances, tareas, eventos
 gratuitos, cupos, cancelaciones, tutorias y el ciclo de rechazo, correccion y
 admision de una solicitud externa. Incluye el ciclo de revisión y correcciones
 de Innovación, el avance de etapas, asistencia y constancias PDF con permisos.
-También comprueba TLS con RDS, la identidad ECS y cifrado AES256 en S3, y que el
-servidor rechace pagos simulados en AWS. Limpia sus registros SQL y borra logicamente sus objetos S3;
 el versionado puede conservar versiones anteriores. Ejecutar deliberadamente.

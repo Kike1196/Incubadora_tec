@@ -1,5 +1,4 @@
 from pydantic_settings import BaseSettings
-from typing import Literal
 
 
 class Settings(BaseSettings):
@@ -15,14 +14,6 @@ class Settings(BaseSettings):
     jwt_secret: str
     jwt_algorithm: str = "HS256"
     jwt_expiration_minutes: int = 30
-
-    # AWS / S3
-    aws_access_key_id: str = ""
-    aws_secret_access_key: str = ""
-    aws_s3_bucket: str = ""
-    aws_region: str = "us-east-1"
-    aws_session_token: str = ""
-    document_storage: Literal["local", "s3"] = "local"
 
     # Pagos
     stripe_secret_key: str = ""

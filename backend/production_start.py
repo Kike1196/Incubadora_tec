@@ -11,7 +11,7 @@ def database_url(environ):
         return environ["DATABASE_URL"]
     query = {"sslmode": environ.get("DB_SSLMODE", "verify-full")}
     if query["sslmode"] in ("verify-full", "verify-ca"):
-        query["sslrootcert"] = environ.get("DB_SSLROOTCERT", "/app/certs/rds-global-bundle.pem")
+        query["sslrootcert"] = environ.get("DB_SSLROOTCERT", "/etc/ssl/certs/ca-certificates.crt")
     return URL.create(
         "postgresql+psycopg2", username=environ["DB_USER"],
         password=environ["DB_PASSWORD"], host=environ["DB_HOST"],

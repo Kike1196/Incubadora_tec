@@ -35,9 +35,9 @@ try {
   }
   if(-not $ready){throw 'PostgreSQL no está listo.'}
   $databaseUrl="postgresql://postgres@${db}:5432/test_enlaces"
-  docker run --rm --network $network -e "DATABASE_URL=$databaseUrl" -e JWT_SECRET=isolated-design-test-only -e DOCUMENT_STORAGE=local $image python -m alembic upgrade head
+  docker run --rm --network $network -e "DATABASE_URL=$databaseUrl" -e JWT_SECRET=isolated-design-test-only $image python -m alembic upgrade head
   if($LASTEXITCODE -ne 0){throw 'Falló la migración de la base temporal.'}
-  docker run -d --name $web --network $network -p "127.0.0.1:${Port}:8000" -e "DATABASE_URL=$databaseUrl" -e JWT_SECRET=isolated-design-test-only -e DOCUMENT_STORAGE=local $image | Out-Null
+  docker run -d --name $web --network $network -p "127.0.0.1:${Port}:8000" -e "DATABASE_URL=$databaseUrl" -e JWT_SECRET=isolated-design-test-only $image | Out-Null
   if($LASTEXITCODE -ne 0){throw 'No se pudo iniciar el portal de pruebas; comprueba el puerto.'}
   $webCreated=$true
   $base="http://127.0.0.1:$Port"

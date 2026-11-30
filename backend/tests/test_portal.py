@@ -253,7 +253,7 @@ class PortalTest(unittest.TestCase):
             connection.execute(text(f'CREATE DATABASE "{cls.name}"'))
         cls.addClassCleanup(cls.drop_database)
         cls.url = make_url(settings.database_url).set(database=cls.name)
-        cls.env = dict(os.environ, DATABASE_URL=cls.url.render_as_string(hide_password=False), DEMO_PAYMENTS_ENABLED="true", DOCUMENT_STORAGE="local")
+        cls.env = dict(os.environ, DATABASE_URL=cls.url.render_as_string(hide_password=False), DEMO_PAYMENTS_ENABLED="true")
         subprocess.run(["alembic", "upgrade", "head"], env=cls.env, check=True, capture_output=True)
         engine = create_engine(cls.url)
         with Session(engine) as db:

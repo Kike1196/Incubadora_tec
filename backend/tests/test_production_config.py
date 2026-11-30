@@ -15,7 +15,7 @@ class ProductionConfigTest(unittest.TestCase):
         parsed = make_url(config.get("alembic", "sqlalchemy.url"))
         self.assertEqual(parsed.password, password)
         self.assertEqual(parsed.query["sslmode"], "verify-full")
-        self.assertEqual(parsed.query["sslrootcert"], "/app/certs/rds-global-bundle.pem")
+        self.assertEqual(parsed.query["sslrootcert"], "/etc/ssl/certs/ca-certificates.crt")
 
     def test_existing_database_url_is_preserved(self):
         value = "postgresql://user:password@db/local"

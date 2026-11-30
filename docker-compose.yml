@@ -26,6 +26,7 @@ services:
         - DEMO_PAYMENTS_ENABLED=true
       volumes:
         - ./backend:/app:z
+        - ./frontend/public:/frontend/public:ro
       depends_on:
         db:
           condition: service_healthy
