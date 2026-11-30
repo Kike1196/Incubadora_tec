@@ -22,9 +22,11 @@ def database_url(environ):
 
 def main():
     os.environ["DATABASE_URL"] = database_url(os.environ)
-    # Migrations run as a separate, one-off task before publishing a revision.
-    if sys.argv[1:] == ["migrate"]:
-        return subprocess.call([sys.executable, "-m", "alembic", "upgrade", "head"])
+    args = sys.argv[1:]
+    if args in (["migrate"], ["migrate-and-start"]):
+        migration_status = subprocess.call([sys.executable, "-m", "alembic", "upgrade", "head"])
+        if args == ["migrate"] or migration_status:
+            return migration_status
     os.execvp(sys.executable, [sys.executable, "-m", "uvicorn", "app.production:app",
                              "--host", "0.0.0.0", "--port", "8000"])
 
