@@ -27,6 +27,9 @@ def main():
         migration_status = subprocess.call([sys.executable, "-m", "alembic", "upgrade", "head"])
         if args == ["migrate"] or migration_status:
             return migration_status
+    if args == ["migrate-and-start"]:
+        from app.bootstrap_admin import bootstrap_initial_coordinator
+        bootstrap_initial_coordinator()
     os.execvp(sys.executable, [sys.executable, "-m", "uvicorn", "app.production:app",
                              "--host", "0.0.0.0", "--port", "8000"])
 
