@@ -29,7 +29,7 @@ En una base migrada sin estos datos se agregan 7 usuarios, 4 proyectos, 8 integr
 4 documentos, 8 entradas de historial, 4 tareas, 4 avances, 2 eventos y 2 horarios
 (43 registros). Los eventos y horarios nuevos se programan a partir de la fecha
 de carga; los existentes se conservan sin cambiar sus fechas.
-Los documentos son únicamente metadatos ficticios: no existen archivos en S3.
+Los documentos demo son ficticios y no corresponden a archivos reales.
 
 ## Qué puedes probar actualmente
 

@@ -1,10 +1,7 @@
 
 from sqlalchemy import select
-import base64
 import json
 from pathlib import Path
-from app.config import settings
-from app.document_storage import store_bytes
 from app.models import Usuario, RolUsuario, Proyecto, Horario, Tutoria, Solicitud, Innovacion
 from app.initial_registration import validate_data, merge_files
 from app.modules.compartido.registration_metadata import registration_metadata
@@ -40,19 +37,11 @@ def save_initial_registrations(db, user, key, values, row, payload, new, collect
         complete = values["estatus"] == "Pendiente"
         datos = validate_data({**values["datos"], **registration_metadata(db, row)}, complete)
         archivos = merge_files(datos, row.archivos if row else {}, values["archivos"], complete)
-        if settings.document_storage == "s3":
-            # Existing local annexes migrate on the next successful applicant save.
-            for file_key, item in archivos.items():
-                if "data" in item:
-                    content = base64.b64decode(item["data"])
-                    stored = store_bytes(db, content, item["tipo"], f"registrations/{key}")
-                    archivos[file_key] = {k: v for k, v in item.items() if k != "data"}
-                    archivos[file_key].update(bucket=stored["bucket"], key=stored["key"], size=len(content))
         next_status = "Pendiente" if complete else row.estatus if row else "Borrador"
         trail = list(row.historial or []) if row else []
         if not row or next_status != row.estatus:
             trail.append(registration_event(user, row.estatus if row else None, next_status, "Registro enviado a coordinación." if complete else "Borrador creado."))
-        values = {"user": user.id, "datos": datos, "archivos": archivos, "estatus": next_status, "historial": trail}
+        values = {"user": user.id, "datos": datos, "archivos": archivos, "estatus": next_status, "historial": trail, "wizard_step": values["wizard_step"]}
 
     return row, values
 
@@ -60,6 +49,10 @@ def save_initial_registrations(db, user, key, values, row, payload, new, collect
 def save_appointments(db, user, key, values, row, payload, new, collection):
     if user.rol == RolUsuario.externo:
         fail("Las tutorías requieren ser emprendedor.", 403)
+    if admin(user):
+        from app.access import has_department_access
+        if not has_department_access(db, user, "incubadora"):
+            fail("No tienes acceso a este departamento.", 403)
     if new:
         record(db, Usuario, user.id, lock=True)
     slot = record(db, Horario, values["slot"], lock=True)
@@ -90,7 +83,7 @@ def save_appointments(db, user, key, values, row, payload, new, collection):
 
 def save_innovation(db, user, key, values, row, payload, new, collection):
     team_version = values.pop('equipo_version', None)
-    if user.rol == RolUsuario.externo or (row and not admin(user) and row.user != user.id):
+    if user.rol not in (RolUsuario.estudiante, RolUsuario.admin) or (row and not admin(user) and row.user != user.id):
         fail("No tienes acceso a esta propuesta.", 403)
     if row:
         from app.models.innovatec import EquipoInnovaTec

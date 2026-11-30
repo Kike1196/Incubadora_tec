@@ -11,12 +11,14 @@ class BodyLimitMiddleware:
             return await self.app(scope, receive, send)
         path = scope["path"]
         limit = 64 * 1024
-        if "/initialRegistrations/" in path:
+        if "/initialRegistrations/" in path or "/initial-registrations/" in path:
             limit = 30 * 1024 * 1024  # 20 MB of base64 annexes plus registration text.
         elif '/encuestas/' in path:
             # 40 bounded text answers/options, including UTF-8 and JSON escapes.
             limit = 1024 * 1024
-        elif "/projects/" in path or "/admin/media/" in path or ("/innovatec/" in path and path.endswith(("/documentos", "/archivos"))):
+        elif ("/projects/" in path or "/documents/" in path
+              or "/payments/" in path or "/admin/media/" in path
+              or ("/innovatec/" in path and path.endswith(("/documentos", "/archivos")))):
             limit = 9 * 1024 * 1024
         for key, value in scope.get("headers", []):
             if key == b"content-type" and value.split(b";", 1)[0].strip().lower() == b"application/x-www-form-urlencoded":

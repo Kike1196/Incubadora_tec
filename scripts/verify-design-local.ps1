@@ -1,4 +1,4 @@
-param([int]$Port=8091,[switch]$SkipBuild,[switch]$InnovaTec,[switch]$OnlyInnovaTec,[switch]$Incubadora,[switch]$Encuestas,[switch]$Difusion,[switch]$OnlyDifusion,[switch]$Gobierno,[switch]$OnlyGobierno,[switch]$Lighthouse,[switch]$OnlyLighthouse)
+param([int]$Port=8091,[switch]$SkipBuild,[switch]$BackendTests,[switch]$InnovaTec,[switch]$OnlyInnovaTec,[switch]$Incubadora,[switch]$Encuestas,[switch]$Difusion,[switch]$OnlyDifusion,[switch]$Gobierno,[switch]$OnlyGobierno,[switch]$Lighthouse,[switch]$OnlyLighthouse)
 $ErrorActionPreference='Stop'
 $repoRoot=Split-Path -Parent $PSScriptRoot
 Set-Location $repoRoot
@@ -35,9 +35,9 @@ try {
   }
   if(-not $ready){throw 'PostgreSQL no está listo.'}
   $databaseUrl="postgresql://postgres@${db}:5432/test_enlaces"
-  docker run --rm --network $network -e "DATABASE_URL=$databaseUrl" -e JWT_SECRET=isolated-design-test-only -e DOCUMENT_STORAGE=local $image python -m alembic upgrade head
+  docker run --rm --network $network -e "DATABASE_URL=$databaseUrl" -e JWT_SECRET=isolated-design-test-only $image python -m alembic upgrade head
   if($LASTEXITCODE -ne 0){throw 'Falló la migración de la base temporal.'}
-  docker run -d --name $web --network $network -p "127.0.0.1:${Port}:8000" -e "DATABASE_URL=$databaseUrl" -e JWT_SECRET=isolated-design-test-only -e DOCUMENT_STORAGE=local $image | Out-Null
+  docker run -d --name $web --network $network -p "127.0.0.1:${Port}:8000" -e "DATABASE_URL=$databaseUrl" -e JWT_SECRET=isolated-design-test-only $image | Out-Null
   if($LASTEXITCODE -ne 0){throw 'No se pudo iniciar el portal de pruebas; comprueba el puerto.'}
   $webCreated=$true
   $base="http://127.0.0.1:$Port"
@@ -54,7 +54,11 @@ try {
   if($LASTEXITCODE -ne 0){throw 'No se pudo preparar la cuenta temporal de coordinación.'}
   $account | ConvertTo-Json | Set-Content -LiteralPath $credentialFile
   $env:TEST_PORTAL_URL=$base;$env:TEST_DESIGN_ADMIN=$credentialFile;$env:TEST_DESIGN_ARTIFACTS=$artifacts
-  if(-not $OnlyInnovaTec -and -not $OnlyDifusion -and -not $OnlyGobierno -and -not $OnlyLighthouse) {
+  if($BackendTests) {
+    docker run --rm --network $network -e "DATABASE_URL=$databaseUrl" -e JWT_SECRET=isolated-design-test-only $image python -m unittest discover -s tests -v
+    if($LASTEXITCODE -ne 0){throw 'Fallaron las pruebas backend en la base aislada.'}
+  }
+  if(-not $BackendTests -and -not $OnlyInnovaTec -and -not $OnlyDifusion -and -not $OnlyGobierno -and -not $OnlyLighthouse) {
     node frontend/scripts/design-browser.cjs
     if($LASTEXITCODE -ne 0){throw 'Falló la prueba de diseño en Chrome.'}
     npm run test:browser --prefix frontend
@@ -62,7 +66,7 @@ try {
   }
   if($InnovaTec -or $OnlyInnovaTec -or $Incubadora) {
     node frontend/scripts/innovatec-browser.cjs
-    if($LASTEXITCODE -ne 0){throw 'Falló el flujo InnovaTec en Chrome.'}
+    if($LASTEXITCODE -ne 0){docker logs $web;throw 'Falló el flujo InnovaTec en Chrome.'}
   }
   if($Incubadora) {
     node frontend/scripts/incubadora-browser.cjs

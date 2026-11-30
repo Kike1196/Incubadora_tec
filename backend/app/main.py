@@ -6,6 +6,7 @@ from app.modules.autenticacion import routes as auth
 from app.modules.coordinacion import routes as admin, portal_routes as coordination
 from app.modules.estudiantes import portal_routes as students
 from app.modules.compartido import routes as portal
+from app.modules.compartido import certificates
 from app.modules.compartido import documents
 from app.modules.compartido import newsletter
 from app.modules.compartido import editorial_media
@@ -14,7 +15,6 @@ from app.modules.incubadora import routes as incubation
 from app.modules.encuestas import routes as surveys
 from app.modules.difusion import routes as outreach
 from app.modules.gobierno import routes as governance
-from botocore.exceptions import BotoCoreError, ClientError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 import logging
@@ -43,6 +43,7 @@ app.include_router(surveys.router)
 app.include_router(outreach.router)
 app.include_router(governance.router)
 app.include_router(portal.router)
+app.include_router(certificates.router)
 app.include_router(coordination.router)
 app.include_router(students.router)
 app.include_router(documents.router)
@@ -70,16 +71,16 @@ async def response_headers(request, call_next):
         logging.getLogger(__name__).error("Request failed: %s", type(exc).__name__)
         response = JSONResponse(status_code=503 if isinstance(exc, SQLAlchemyError) else 500,
                                 content={"detail": "El servicio no está disponible temporalmente. Inténtalo de nuevo."})
+    origin = request.headers.get("origin")
+    allowed_origins = {item.strip() for item in settings.cors_origins.split(",") if item.strip()}
+    if origin in allowed_origins:
+        response.headers.setdefault("Access-Control-Allow-Origin", origin)
+        response.headers.setdefault("Access-Control-Allow-Credentials", "true")
+        response.headers.setdefault("Vary", "Origin")
     response.headers["X-Content-Type-Options"] = "nosniff"
     if not request.url.path.startswith("/public/"):
         response.headers["Cache-Control"] = "no-store"
     return response
-
-
-@app.exception_handler(BotoCoreError)
-@app.exception_handler(ClientError)
-async def storage_error(request, exc):
-    return JSONResponse(status_code=503, content={"detail": "El almacenamiento de documentos no está disponible. Inténtalo de nuevo."})
 
 
 @app.exception_handler(IntegrityError)

@@ -879,5 +879,48 @@
       "key": "cv",
       "label": "Currículo vitae (máximo 1 cuartilla)"
     }
-  ]
+  ],
+  "simplified_form": {
+    "format": "simplificado-v1",
+    "sections": [
+      {
+        "id": "participante",
+        "title": "Datos generales del participante",
+        "fields": [
+          { "key": "participante.nombre", "label": "Nombre completo", "type": "text", "required": true, "maxLength": 160 },
+          { "key": "participante.telefono", "label": "Teléfono o WhatsApp", "type": "tel", "required": false, "maxLength": 20 },
+          { "key": "participante.correo", "label": "Correo electrónico", "type": "email", "required": true, "maxLength": 254 },
+          { "key": "participante.institucion", "label": "Institución (si aplica)", "type": "text", "required": false, "maxLength": 160 },
+          { "key": "participante.carrera", "label": "Carrera o profesión", "type": "text", "required": false, "maxLength": 160 },
+          { "key": "participante.perfil", "label": "Perfil", "type": "select", "required": true, "options": ["Estudiante", "Egresado(a)", "Docente", "Público externo"] },
+          { "key": "participante.equipo", "label": "¿Participas con socios o equipo?", "type": "select", "required": true, "options": ["No", "Sí"] },
+          { "key": "participante.integrantes", "label": "Número de integrantes", "type": "number", "required": false }
+        ]
+      },
+      {
+        "id": "proyecto",
+        "title": "Información general del proyecto",
+        "fields": [
+          { "key": "proyecto.nombre", "label": "Nombre del proyecto o negocio", "type": "text", "required": true, "maxLength": 160 },
+          { "key": "proyecto.giro", "label": "Giro", "type": "select", "required": true, "options": ["Industria / manufactura", "Comercio", "Servicios", "Tecnología", "Otro"] },
+          { "key": "proyecto.giro_otro", "label": "Especifica el giro", "type": "text", "required": false, "maxLength": 160 },
+          { "key": "proyecto.etapa", "label": "Etapa actual", "type": "select", "required": true, "options": ["Idea", "Prototipo", "Validación con clientes", "Ya opera / vende"] },
+          { "key": "proyecto.problema", "label": "¿Qué problema o necesidad busca resolver?", "type": "textarea", "required": true, "maxLength": 3000 },
+          { "key": "proyecto.producto", "label": "¿Qué producto o servicio ofrece o propone?", "type": "textarea", "required": true, "maxLength": 3000 },
+          { "key": "proyecto.clientes", "label": "¿Quiénes serían sus clientes principales?", "type": "textarea", "required": false, "maxLength": 3000 },
+          { "key": "proyecto.diferenciador", "label": "¿Qué hace diferente su propuesta frente a otras opciones?", "type": "textarea", "required": false, "maxLength": 3000 }
+        ]
+      },
+      {
+        "id": "apoyos",
+        "title": "Necesidades de apoyo",
+        "fields": [
+          { "key": "apoyos.seleccionados", "label": "¿Qué apoyo requiere de la incubadora?", "type": "checkboxes", "required": false, "options": ["Definir modelo de negocio", "Estudio de mercado", "Costos y finanzas", "Validar idea o prototipo", "Comercialización", "Formalización de empresa", "Otro"] },
+          { "key": "apoyos.otro", "label": "Otro apoyo", "type": "text", "required": false, "maxLength": 500 },
+          { "key": "apoyos.objetivo", "label": "Principal objetivo durante la incubación", "type": "textarea", "required": true, "maxLength": 3000 },
+          { "key": "participante.firma", "label": "Firma del participante (escribe tu nombre completo)", "type": "text", "required": true, "maxLength": 160 }
+        ]
+      }
+    ]
+  }
 }

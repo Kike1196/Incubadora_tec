@@ -1,10 +1,10 @@
 from datetime import date
-from typing import Literal
+from typing import Literal, Any
 from uuid import UUID
 from urllib.parse import urlsplit
 from pydantic import Field, StrictInt, StrictBool, field_validator, model_validator
 from app.schemas.innovatec import Input
-from app.schemas.validation import Name
+from app.schemas.validation import Name, valid_text
 from app.schemas.portal import Description
 
 PERFILES = ('idea de negocio', 'proyecto académico', 'negocio digital', 'emprendimiento', 'público externo')
@@ -69,6 +69,17 @@ class DiagnosticoInput(VersionInput):
     motivo_pausa: str = Field(default='', max_length=3000)
     frecuencia: Literal['semanal', 'cada 15 días', 'mensual'] = 'cada 15 días'
     modalidad: Literal['en línea', 'presencial', 'mixta'] = 'mixta'
+    sector: str = Field(default='', max_length=160)
+    integrantes: int | None = Field(default=None, ge=1, le=100)
+    problema: str = Field(default='', max_length=3000)
+    necesidad: str = Field(default='', max_length=3000)
+    clientes_potenciales: str = Field(default='', max_length=3000)
+    diferenciador: str = Field(default='', max_length=3000)
+    objetivo_incubacion: str = Field(default='', max_length=3000)
+    propuesta_valor: str = Field(default='', max_length=3000)
+    fuentes_ingreso: str = Field(default='', max_length=3000)
+    competencia: str = Field(default='', max_length=3000)
+    confirmacion_nombre: str = Field(default='', max_length=160)
     acepto_privacidad: StrictBool
     version_aviso: StrictInt = Field(ge=1)
 
@@ -101,6 +112,40 @@ class RegistroProyectoInput(DiagnosticoInput):
     def origin(self):
         if self.proyecto_id is not None or self.registro_id is not None or self.version != 0:
             raise ValueError('El registro público crea un expediente nuevo; no puede reemplazar un origen existente.')
+        return self
+
+    @model_validator(mode='after')
+    def simplified_registration(self):
+        required = (self.sector, self.problema, self.necesidad, self.clientes_potenciales, self.diferenciador, self.objetivo_incubacion, self.confirmacion_nombre)
+        if not all(value.strip() for value in required):
+            raise ValueError('Completa los campos del formato simplificado y confirma el nombre del titular.')
+        return self
+
+
+class RegistroProyectoDraftInput(Input):
+    version: StrictInt = Field(ge=0)
+    paso: StrictInt = Field(ge=0, le=3)
+    datos: dict[str, Any]
+
+    @model_validator(mode='after')
+    def safe_draft(self):
+        allowed = {'nombre', 'sector', 'producto_servicio', 'telefono', 'tipo_usuario', 'carrera', 'semestre', 'perfil', 'etapa', 'estado_actual', 'canal_llegada', 'integrantes', 'descripcion', 'problema', 'necesidad', 'clientes_potenciales', 'diferenciador', 'objetivo_incubacion', 'propuesta_valor', 'fuentes_ingreso', 'competencia', 'confirmacion_nombre', 'necesidades', 'proyecto_pausado', 'motivo_pausa', 'frecuencia', 'modalidad', 'acepto_privacidad'}
+        short_text = {'nombre': 160, 'sector': 160, 'telefono': 20, 'tipo_usuario': 40, 'carrera': 160, 'perfil': 40, 'etapa': 40, 'estado_actual': 40, 'canal_llegada': 40, 'confirmacion_nombre': 160, 'frecuencia': 20, 'modalidad': 20}
+        flags = {'proyecto_pausado', 'acepto_privacidad'}
+        numbers = {'semestre', 'integrantes'}
+        if len(self.datos) > 40 or self.datos.keys() - allowed:
+            raise ValueError('El borrador contiene campos no permitidos.')
+        for key, value in self.datos.items():
+            if key in flags and type(value) is not bool:
+                raise ValueError('Un campo de confirmación del borrador no es válido.')
+            if key in numbers and value is not None and (type(value) not in (str, int) or len(str(value)) > 3 or str(value) and not str(value).isdigit()):
+                raise ValueError('Un campo numérico del borrador no es válido.')
+            if key == 'necesidades' and (not isinstance(value, list) or len(value) > 8 or any(not isinstance(item, str) or item not in NECESIDADES for item in value)):
+                raise ValueError('La lista del borrador no es válida.')
+            if key not in flags | numbers | {'necesidades'} and value is not None and (not isinstance(value, str) or len(value) > short_text.get(key, 3000)):
+                raise ValueError('El borrador contiene un tipo de dato no permitido.')
+            if isinstance(value, str):
+                valid_text(value)
         return self
 
 

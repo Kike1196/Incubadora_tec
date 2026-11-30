@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import api from '../../shared/api/client.js';
 import { usePortal } from '../../shared/portal/PortalContext.jsx';
@@ -8,6 +8,7 @@ import { today, uid } from '../../shared/portal/data.js';
 import { useRemote, useAction, downloadAsset } from '../innovatec/api.js';
 import PublicLayout from '../publico/PublicLayout.jsx';
 import { phoneError } from '../../shared/registration/validation.js';
+import Wizard from '../../shared/portal/Wizard.jsx';
 import { PublicFAQ } from '../difusion/Outreach.jsx';
 import './incubation.css';
 
@@ -21,7 +22,7 @@ const progressStates = { pendiente: 'Pendiente', en_curso: 'En curso', cumplido:
 const options = values => values.map(value => <option key={value}>{value}</option>);
 const feedback = (remote, action) => <>{remote?.error && <p role="alert" className="error">{remote.error}</p>}{action?.error && <p role="alert" className="error">{action.error}</p>}{action?.notice && <p role="status" className="notice">{action.notice}</p>}</>;
 
-export function DiagnosticForm({ projectId, registrationId, diagnostic, onSaved, readOnly = false, newRegistration = false, person, exportable = true }) {
+function LegacyDiagnosticForm({ projectId, registrationId, diagnostic, onSaved, readOnly = false, newRegistration = false, person, exportable = true }) {
   const config = useRemote('/public/incubadora/configuracion'), action = useAction();
   const { user } = usePortal();
   const titular = person || user;
@@ -37,12 +38,121 @@ export function DiagnosticForm({ projectId, registrationId, diagnostic, onSaved,
     if (phone || !new FormData(form).getAll('necesidades').length) {
       action.setError(phone || 'Selecciona al menos una necesidad.'); return;
     }
-    const payload = { ...fields, proyecto_id: current ? current.proyecto_id : projectId || null, registro_id: current ? current.registro_id : registrationId || null, version: current?.version || 0, version_aviso: config.data.version, semestre: student ? Number(fields.semestre) : null, proyecto_pausado: paused, motivo_pausa: paused ? fields.motivo_pausa : '', necesidades: new FormData(form).getAll('necesidades'), acepto_privacidad: form.elements.acepto_privacidad.checked };
+    const payload = { ...fields, integrantes: fields.integrantes ? Number(fields.integrantes) : null, proyecto_id: current ? current.proyecto_id : projectId || null, registro_id: current ? current.registro_id : registrationId || null, version: current?.version || 0, version_aviso: config.data.version, semestre: student ? Number(fields.semestre) : null, proyecto_pausado: paused, motivo_pausa: paused ? fields.motivo_pausa : '', necesidades: new FormData(form).getAll('necesidades'), acepto_privacidad: form.elements.acepto_privacidad.checked };
     const result = await action.run(async () => (await api[newRegistration ? 'post' : 'put'](`/portal/incubadora/${newRegistration ? 'registro' : 'diagnosticos'}/${identity.current}`, payload)).data, newRegistration ? 'Proyecto registrado. Conserva el folio y continúa desde Proyectos.' : 'Diagnóstico guardado y consentimiento registrado.');
     if (result) { setCurrent(result); onSaved?.(result); }
   }
   if (newRegistration && current) return <Panel title="Registro confirmado"><p role="status">Proyecto registrado. Folio: {current.proyecto_id}</p><Link to={`/incubadora/proyectos/${current.proyecto_id}`}>Consultar mi expediente</Link><button className="button secondary" onClick={() => action.run(() => downloadAsset(`/portal/incubadora/diagnosticos/${current.id}/registro.pdf`, 'registro-diagnostico.pdf'), 'Registro PDF descargado.')}>Exportar PDF</button>{feedback(null, action)}</Panel>;
-  return <Panel title="Registro y diagnóstico inicial">{feedback(config, action)}{current && exportable && <button type="button" className="button secondary" disabled={action.busy} onClick={() => action.run(() => downloadAsset(`/portal/incubadora/diagnosticos/${current.id}/registro.pdf`, 'registro-diagnostico.pdf'), 'Registro PDF descargado.')}>Exportar registro PDF</button>}{config.loading ? <Skeleton /> : !config.data?.aviso_aprobado ? <p>La captura estará disponible al publicar el aviso de privacidad institucional aprobado.</p> : <Form className="form-stack" onSubmit={save} busy={action.busy}><fieldset disabled={readOnly}><legend>Datos del titular y proyecto</legend>{newRegistration && <><Field label="Nombre del proyecto" name="nombre" required /><TextArea label="Producto o servicio" name="producto_servicio" required /></>}<p>Nombre: {titular?.nombre || '[Por definir: titular]'} · Correo: {titular?.correo || '[Por definir: correo]'}</p><div className="form-grid"><Field label="Teléfono" name="telefono" type="tel" minLength={10} maxLength={20} required defaultValue={values.telefono || ''} /><Field label="Tipo de usuario" name="tipo_usuario" defaultValue={values.tipo_usuario || 'alumno'} onChange={event => setStudent(event.target.value === 'alumno')}>{options(['alumno', 'docente', 'egresado', 'público externo'])}</Field><Field label="Carrera" name="carrera" required={student} defaultValue={values.carrera || ''} />{student && <Field label="Semestre" name="semestre" type="number" min="1" max="20" step="1" required defaultValue={values.semestre || ''} />}<Field label="Perfil del proyecto" name="perfil" defaultValue={values.perfil || profiles[0]}>{options(profiles)}</Field><Field label="Etapa" name="etapa" defaultValue={values.etapa || 'antes de vender o formalizar'}>{options(['antes de vender o formalizar', 'vendiendo o formalizado'])}</Field><Field label="Estado actual" name="estado_actual" defaultValue={values.estado_actual || 'idea'}>{options(['idea', 'negocio ya iniciado'])}</Field><Field label="Canal de llegada" name="canal_llegada" defaultValue={values.canal_llegada || 'otro'}>{options(['recomendación', 'proyecto escolar', 'redes sociales', 'Día de Enlaces', 'plática', 'visita a salón', 'InnovaTec', 'otro'])}</Field></div><TextArea label="Descripción de la idea o negocio y situación actual" name="descripcion" required defaultValue={values.descripcion || ''} /><fieldset><legend>Necesidades: selecciona al menos una</legend>{needs.map(need => <label className="checkbox-label" key={need}><input type="checkbox" name="necesidades" value={need} defaultChecked={values.necesidades?.includes(need)} />{need}</label>)}</fieldset><label className="checkbox-label"><input type="checkbox" checked={paused} onChange={event => setPaused(event.target.checked)} />He detenido o pausado un proyecto</label>{paused && <TextArea label="Motivo de pausa" name="motivo_pausa" required defaultValue={values.motivo_pausa || ''} />}<div className="form-grid"><Field label="Frecuencia de seguimiento" name="frecuencia" defaultValue={values.frecuencia || 'cada 15 días'}>{options(['semanal', 'cada 15 días', 'mensual'])}</Field><Field label="Modalidad de asesoría" name="modalidad" defaultValue={values.modalidad || 'mixta'}>{options(['en línea', 'presencial', 'mixta'])}</Field></div><details><summary>Aviso de privacidad vigente</summary><p className="incubation-text">{config.data.aviso_privacidad}</p></details>{!readOnly && <><label className="checkbox-label"><input type="checkbox" name="acepto_privacidad" required />Acepto el aviso de privacidad vigente y confirmo mis datos.</label><button className="button" disabled={action.busy}>Guardar diagnóstico</button></>}</fieldset></Form>}</Panel>;
+  return <Panel title="Registro y diagnóstico inicial">{feedback(config, action)}{current && exportable && <button type="button" className="button secondary" disabled={action.busy} onClick={() => action.run(() => downloadAsset(`/portal/incubadora/diagnosticos/${current.id}/registro.pdf`, 'registro-diagnostico.pdf'), 'Registro PDF descargado.')}>Exportar registro PDF</button>}{config.loading ? <Skeleton /> : !config.data?.aviso_aprobado ? <p>La captura estará disponible al publicar el aviso de privacidad institucional aprobado.</p> : <Form className="form-stack" onSubmit={save} busy={action.busy}><fieldset disabled={readOnly}><legend>Datos del titular y proyecto</legend>{newRegistration && <><Field label="Nombre del proyecto" name="nombre" required /><Field label="Sector o categoría" name="sector" required /><TextArea label="Producto o servicio" name="producto_servicio" required /></>}<p>Nombre: {titular?.nombre || '[Por definir: titular]'} · Correo: {titular?.correo || '[Por definir: correo]'}</p><div className="form-grid"><Field label="Teléfono" name="telefono" type="tel" minLength={10} maxLength={20} required defaultValue={values.telefono || ''} /><Field label="Tipo de usuario" name="tipo_usuario" defaultValue={values.tipo_usuario || 'alumno'} onChange={event => setStudent(event.target.value === 'alumno')}>{options(['alumno', 'docente', 'egresado', 'público externo'])}</Field><Field label="Carrera" name="carrera" required={student} defaultValue={values.carrera || ''} />{student && <Field label="Semestre" name="semestre" type="number" min="1" max="20" step="1" required defaultValue={values.semestre || ''} />}<Field label="Perfil del proyecto" name="perfil" defaultValue={values.perfil || profiles[0]}>{options(profiles)}</Field><Field label="Etapa" name="etapa" defaultValue={values.etapa || 'antes de vender o formalizar'}>{options(['antes de vender o formalizar', 'vendiendo o formalizado'])}</Field><Field label="Estado actual" name="estado_actual" defaultValue={values.estado_actual || 'idea'}>{options(['idea', 'negocio ya iniciado'])}</Field><Field label="Canal de llegada" name="canal_llegada" defaultValue={values.canal_llegada || 'otro'}>{options(['recomendación', 'proyecto escolar', 'redes sociales', 'Día de Enlaces', 'plática', 'visita a salón', 'InnovaTec', 'otro'])}</Field>{newRegistration && <Field label="Número de integrantes" name="integrantes" type="number" min="1" max="100" required defaultValue="1" />}</div><TextArea label="Descripción de la idea o negocio y situación actual" name="descripcion" required defaultValue={values.descripcion || ''} />{newRegistration && <><TextArea label="Problema identificado" name="problema" required /><TextArea label="Necesidad que busca resolver" name="necesidad" required /><TextArea label="Clientes o beneficiarios potenciales" name="clientes_potenciales" required /><TextArea label="Diferenciador del proyecto" name="diferenciador" required /><TextArea label="Objetivo al ingresar a Incubación" name="objetivo_incubacion" required /><TextArea label="Propuesta de valor" name="propuesta_valor" /><TextArea label="Fuentes de ingreso" name="fuentes_ingreso" /><TextArea label="Competencia" name="competencia" /><Field label="Escribe tu nombre para confirmar el registro (no es firma electrónica)" name="confirmacion_nombre" required /></>}<fieldset><legend>Necesidades: selecciona al menos una</legend>{needs.map(need => <label className="checkbox-label" key={need}><input type="checkbox" name="necesidades" value={need} defaultChecked={values.necesidades?.includes(need)} />{need}</label>)}</fieldset><label className="checkbox-label"><input type="checkbox" checked={paused} onChange={event => setPaused(event.target.checked)} />He detenido o pausado un proyecto</label>{paused && <TextArea label="Motivo de pausa" name="motivo_pausa" required defaultValue={values.motivo_pausa || ''} />}<div className="form-grid"><Field label="Frecuencia de seguimiento" name="frecuencia" defaultValue={values.frecuencia || 'cada 15 días'}>{options(['semanal', 'cada 15 días', 'mensual'])}</Field><Field label="Modalidad de asesoría" name="modalidad" defaultValue={values.modalidad || 'mixta'}>{options(['en línea', 'presencial', 'mixta'])}</Field></div><details><summary>Aviso de privacidad vigente</summary><p className="incubation-text">{config.data.aviso_privacidad}</p></details>{!readOnly && <><label className="checkbox-label"><input type="checkbox" name="acepto_privacidad" required />Acepto el aviso de privacidad vigente y confirmo mis datos.</label><button className="button" disabled={action.busy}>Guardar diagnóstico</button></>}</fieldset></Form>}</Panel>;
+}
+
+const blankRegistration = titular => ({ nombre: '', sector: '', producto_servicio: '', descripcion: '', telefono: '', tipo_usuario: 'alumno', carrera: '', semestre: '', perfil: profiles[0], etapa: 'antes de vender o formalizar', estado_actual: 'idea', canal_llegada: 'otro', integrantes: '1', problema: '', necesidad: '', clientes_potenciales: '', diferenciador: '', objetivo_incubacion: '', propuesta_valor: '', fuentes_ingreso: '', competencia: '', confirmacion_nombre: titular?.nombre || '', necesidades: [], proyecto_pausado: false, motivo_pausa: '', frecuencia: 'cada 15 días', modalidad: 'mixta', acepto_privacidad: false });
+
+function SimplifiedRegistrationWizard({ person }) {
+  const config = useRemote('/public/incubadora/configuracion');
+  const action = useAction();
+  const { user } = usePortal();
+  const titular = person || user;
+  const [values, setValues] = useState(() => blankRegistration(person));
+  const [step, setStep] = useState(0);
+  const [draft, setDraft] = useState(null);
+  const [draftError, setDraftError] = useState('');
+  const [draftLoading, setDraftLoading] = useState(!!person);
+  const [loadedFor, setLoadedFor] = useState('');
+  const [submitted, setSubmitted] = useState(null);
+  const projectId = useRef(uid());
+
+  useEffect(() => {
+    if (!titular) { setDraftLoading(false); return; }
+    if (titular.rol !== 'estudiante') { setLoadedFor(titular.id); setDraftLoading(false); return; }
+    if (loadedFor === titular.id) return;
+    let active = true;
+    setDraftLoading(true); setDraftError('');
+    api.get('/portal/incubadora/registro/borrador').then(response => {
+      if (!active) return;
+      const saved = response.data;
+      setDraft(saved);
+      if (saved) {
+        setValues(previous => ({ ...previous, ...saved.datos }));
+        setStep(saved.paso || 0);
+      } else setValues(previous => ({ ...previous, confirmacion_nombre: previous.confirmacion_nombre || titular.nombre }));
+      setLoadedFor(titular.id);
+    }).catch(error => {
+      if (active) { setDraftError(typeof error.response?.data?.detail === 'string' ? error.response.data.detail : 'No se pudo recuperar el borrador.'); setLoadedFor(titular.id); }
+    }).finally(() => { if (active) setDraftLoading(false); });
+    return () => { active = false; };
+  }, [titular?.id, titular?.rol, loadedFor]);
+
+  function change(key, value) { setValues(previous => ({ ...previous, [key]: value })); }
+  function update(event) {
+    const { name, type, checked, value } = event.target;
+    if (!name) return;
+    if (name === 'necesidades') {
+      const next = new Set(values.necesidades);
+      checked ? next.add(value) : next.delete(value);
+      change(name, [...next]);
+    } else change(name, type === 'checkbox' ? checked : value);
+  }
+  async function saveDraft({ step: currentStep, nextStep }) {
+    const next = nextStep ?? currentStep;
+    const result = await action.run(async () => (await api.put('/portal/incubadora/registro/borrador', {
+      version: draft?.version || 0, paso: next, datos: values,
+    })).data, 'Borrador guardado. Puedes continuar después.');
+    if (!result) return false;
+    setDraft(result);
+    return true;
+  }
+  function complete(index) {
+    const required = [
+      ['nombre', 'sector', 'producto_servicio', 'descripcion'],
+      ['telefono', 'perfil', 'etapa', 'estado_actual', 'canal_llegada', ...(values.tipo_usuario === 'alumno' ? ['carrera', 'semestre'] : []), 'integrantes'],
+      ['problema', 'necesidad', 'clientes_potenciales', 'diferenciador', 'objetivo_incubacion'],
+      ['confirmacion_nombre'],
+    ][index];
+    return required.every(key => String(values[key] ?? '').trim())
+      && (index !== 2 || values.necesidades.length > 0)
+      && (index !== 3 || values.acepto_privacidad)
+      && (index !== 1 || phoneError(values.telefono) === '');
+  }
+  async function finish() {
+    if (!titular) { action.setError('Inicia sesión con una cuenta de emprendedor para enviar y proteger tu registro.'); return false; }
+    if (values.confirmacion_nombre.trim().toLocaleLowerCase() !== titular.nombre.trim().toLocaleLowerCase()) {
+      action.setError('El nombre de confirmación debe coincidir con el titular de la cuenta.'); return false;
+    }
+    if (values.tipo_usuario === 'alumno' && (!values.semestre || Number(values.semestre) < 1 || Number(values.semestre) > 20)) {
+      action.setError('Indica un semestre válido.'); return false;
+    }
+    const payload = { ...values, proyecto_id: null, registro_id: null, version: 0, version_aviso: config.data.version,
+      integrantes: values.integrantes ? Number(values.integrantes) : null,
+      semestre: values.tipo_usuario === 'alumno' ? Number(values.semestre) : null };
+    const result = await action.run(async () => (await api.post(`/portal/incubadora/registro/${projectId.current}`, payload)).data,
+      'Proyecto registrado. Conserva el folio y continúa desde Proyectos.');
+    if (!result) return false;
+    setSubmitted(result);
+    return true;
+  }
+  const fields = (entries) => <div className="form-grid">{entries.map(([key, label, type = 'text', required = true]) =>
+    type === 'textarea'
+      ? <TextArea key={key} label={label} name={key} required={required} value={values[key] || ''} onChange={event => change(key, event.target.value)} />
+      : <Field key={key} label={label} name={key} type={type} required={required} min={type === 'number' ? 1 : undefined} max={type === 'number' ? key === 'semestre' ? 20 : 100 : undefined} step={type === 'number' ? 1 : undefined} maxLength={key === 'telefono' ? 20 : undefined} value={values[key] ?? ''} onChange={event => change(key, event.target.value)} />
+  )}</div>;
+  if (submitted) return <Panel title="Registro confirmado"><p role="status">Proyecto registrado. Folio: {submitted.proyecto_id}</p><Link to={`/incubadora/proyectos/${submitted.proyecto_id}`}>Consultar mi expediente</Link><button type="button" className="button secondary" onClick={() => action.run(() => downloadAsset(`/portal/incubadora/diagnosticos/${submitted.id}/registro.pdf`, 'registro-diagnostico.pdf'), 'PDF descargado.')}>Exportar PDF</button>{feedback(null, action)}</Panel>;
+  if (!titular) return <Panel title="Inicia sesión para registrar"><p>El registro simplificado se guarda en una cuenta de emprendedor para proteger tus respuestas y permitir que las retomes después.</p><Link className="button" to="/login">Iniciar sesión</Link> <Link className="button secondary" to="/registro">Crear cuenta</Link></Panel>;
+  if (titular.rol !== 'estudiante') return <Panel title="Cuenta de emprendedor requerida"><p>Esta cuenta no puede iniciar un registro simplificado de Incubadora. Si eres externo, continúa desde Solicitud de ingreso.</p><Link className="button" to={titular.rol === 'externo' ? '/externo/solicitud' : '/'}>Continuar</Link></Panel>;
+  if (!loadedFor || loadedFor !== titular.id || config.loading || draftLoading) return <Skeleton label="Cargando tu borrador…" />;
+  if (!config.data?.aviso_aprobado) return <Panel title="Registro simplificado"><p>La captura estará disponible al publicar el aviso de privacidad institucional aprobado.</p></Panel>;
+  const steps = [
+    { id: 'proyecto', title: 'Proyecto', complete: complete(0), content: <Panel title="Identifica tu proyecto">{fields([['nombre', 'Nombre del proyecto'], ['sector', 'Sector o categoría'], ['producto_servicio', 'Producto o servicio', 'textarea'], ['descripcion', 'Descripción de la idea o negocio', 'textarea']])}</Panel> },
+    { id: 'titular', title: 'Titular y etapa', complete: complete(1), content: <Panel title="Titular y etapa">{fields([['telefono', 'Teléfono', 'tel'], ['carrera', 'Carrera', 'text', values.tipo_usuario === 'alumno'], ['semestre', 'Semestre', 'number', values.tipo_usuario === 'alumno'], ['integrantes', 'Número de integrantes', 'number']])}<div className="form-grid"><Field label="Tipo de usuario" name="tipo_usuario" value={values.tipo_usuario} onChange={event => change('tipo_usuario', event.target.value)}>{options(['alumno', 'docente', 'egresado', 'público externo'])}</Field><Field label="Perfil del proyecto" name="perfil" value={values.perfil} onChange={event => change('perfil', event.target.value)}>{options(profiles)}</Field><Field label="Etapa" name="etapa" value={values.etapa} onChange={event => change('etapa', event.target.value)}>{options(['antes de vender o formalizar', 'vendiendo o formalizado'])}</Field><Field label="Estado actual" name="estado_actual" value={values.estado_actual} onChange={event => change('estado_actual', event.target.value)}>{options(['idea', 'negocio ya iniciado'])}</Field><Field label="Canal de llegada" name="canal_llegada" value={values.canal_llegada} onChange={event => change('canal_llegada', event.target.value)}>{options(['recomendación', 'proyecto escolar', 'redes sociales', 'Día de Enlaces', 'plática', 'visita a salón', 'InnovaTec', 'otro'])}</Field></div></Panel> },
+    { id: 'necesidad', title: 'Necesidad', complete: complete(2), content: <Panel title="Problema y objetivo">{fields([['problema', 'Problema identificado', 'textarea'], ['necesidad', 'Necesidad que busca resolver', 'textarea'], ['clientes_potenciales', 'Clientes o beneficiarios potenciales', 'textarea'], ['diferenciador', 'Diferenciador del proyecto', 'textarea'], ['objetivo_incubacion', 'Objetivo al ingresar a Incubación', 'textarea'], ['propuesta_valor', 'Propuesta de valor', 'textarea', false], ['fuentes_ingreso', 'Fuentes de ingreso', 'textarea', false], ['competencia', 'Competencia', 'textarea', false]])}<fieldset><legend>Necesidades: selecciona al menos una</legend>{needs.map(need => <label className="checkbox-label" key={need}><input type="checkbox" name="necesidades" value={need} checked={values.necesidades.includes(need)} onChange={update} />{need}</label>)}</fieldset><label className="checkbox-label"><input type="checkbox" checked={values.proyecto_pausado} onChange={event => change('proyecto_pausado', event.target.checked)} />He detenido o pausado un proyecto</label>{values.proyecto_pausado && <TextArea label="Motivo de pausa" name="motivo_pausa" required value={values.motivo_pausa} onChange={event => change('motivo_pausa', event.target.value)} />}<div className="form-grid"><Field label="Frecuencia de seguimiento" name="frecuencia" value={values.frecuencia} onChange={event => change('frecuencia', event.target.value)}>{options(['semanal', 'cada 15 días', 'mensual'])}</Field><Field label="Modalidad de asesoría" name="modalidad" value={values.modalidad} onChange={event => change('modalidad', event.target.value)}>{options(['en línea', 'presencial', 'mixta'])}</Field></div></Panel> },
+    { id: 'confirmar', title: 'Revisar y enviar', complete: complete(3), content: <Panel title="Confirma tu registro"><p>Nombre: {titular?.nombre || 'Inicia sesión para confirmar'} · Correo: {titular?.correo || '—'}</p>{fields([['confirmacion_nombre', 'Escribe tu nombre para confirmar (no es firma electrónica)']])}<details><summary>Aviso de privacidad vigente</summary><p className="incubation-text">{config.data.aviso_privacidad}</p></details><label className="checkbox-label"><input type="checkbox" required checked={values.acepto_privacidad} onChange={event => change('acepto_privacidad', event.target.checked)} />Acepto el aviso de privacidad vigente y confirmo mis datos.</label><p className="helper">Revisa las respuestas antes de enviar. Coordinación revisará la información.</p></Panel> },
+  ];
+  return <Panel title="Registro simplificado de proyecto">{feedback(config, action)}{draftError && <p className="error" role="alert">{draftError}</p>}<p>Completa el registro por pasos. Puedes guardar el borrador y retomarlo desde tu cuenta.</p><p>Nombre: {titular?.nombre || 'Inicia sesión para enviar'} · Correo: {titular?.correo || '—'}</p><Wizard steps={steps} initialStep={step} onStepChange={setStep} busy={action.busy} onSaveDraft={titular ? saveDraft : undefined} onFinish={finish} /></Panel>;
+}
+
+export function DiagnosticForm(props) {
+  if (props.newRegistration) return <SimplifiedRegistrationWizard person={props.person} />;
+  return <LegacyDiagnosticForm {...props} />;
 }
 
 export function RegistrationDiagnostic({ registrationId, readOnly = false, person }) {
@@ -55,7 +165,7 @@ export function PublicIncubation({ section = 'inicio' }) {
   const { user } = usePortal();
   const { id } = useParams(), remote = useRemote('/public/incubadora/catalogo');
   const services = remote.data?.servicios || [];
-  return <PublicLayout><div className="incubation-public incubation-workspace"><Heading eyebrow="ENLACES INSTITUCIONALES ITS" title={section === 'catalogo' ? 'Catálogo de servicios' : 'Incubadora de Empresas'} description="Diagnosticar, entender, diseñar." /><nav className="incubation-links" aria-label="Secciones de Incubadora"><Link to="/incubadora">Proceso</Link><Link to="/incubadora/catalogo">Catálogo</Link><Link to="/incubadora/registro">Registra tu proyecto</Link></nav>{section !== 'catalogo' && <Panel><p>Identificamos tu necesidad y etapa, brindamos atención, acordamos una actividad y damos seguimiento con una fecha de revisión.</p><Stepper steps={stages} label="Etapas de la Incubadora" /><p>El usuario debe salir sabiendo qué hará, qué entregará y cuándo se revisará.</p><Link className="button" to={user ? user.rol === 'externo' ? '/externo/solicitud' : user.rol === 'admin' ? '/coordinador/seguimiento' : '/emprendedor/proyectos/nuevo' : '/registro'}>Quiero registrar mi proyecto</Link><p className="helper">La consulta es pública. La cuenta confirma el registro y protege los datos del expediente. Si tu cuenta es externa, accede a Solicitud de ingreso desde su menú.</p></Panel>}{section === "registro" && <><p>Confirma con una cuenta de emprendedor. El perfil del diagnóstico puede ser alumno, docente, egresado o público externo.</p>{!user && <p><Link to="/login" target="_blank" rel="noopener noreferrer">Iniciar sesión en otra pestaña</Link> o <Link to="/registro" target="_blank" rel="noopener noreferrer">crear cuenta</Link>; vuelve a esta pestaña para conservar la captura.</p>}<DiagnosticForm newRegistration /></>}{feedback(remote)}{remote.loading ? <Skeleton /> : stages.map((stage, index) => <Panel key={stage} title={`${String(index + 1).padStart(2, '0')} ${stage}`}>{services.filter(service => service.etapa === index + 1 && (!id || service.id === id)).map(service => <article key={service.id}><h3><Link to={`/incubadora/catalogo/${service.id}`}>{service.nombre}</Link></h3><p><strong>Objetivo:</strong> {service.objetivo}</p><p><strong>Resultado esperado:</strong> {service.resultado_esperado}</p><p>Nivel {service.nivel}: {['Atención directa', 'Orientación y preparación', 'Canalización especializada'][service.nivel - 1]}</p>{service.canalizacion && <p>Canalización: {service.canalizacion}</p>}</article>)}{!services.some(service => service.etapa === index + 1) && <p>[Por definir: catálogo institucional validado]</p>}</Panel>)}<PublicFAQ section="incubadora" /></div></PublicLayout>;
+  return <PublicLayout><div className="incubation-public incubation-workspace"><Heading eyebrow="ENLACES INSTITUCIONALES ITS" title={section === 'catalogo' ? 'Catálogo de servicios' : 'Incubadora de Empresas'} description="Diagnosticar, entender, diseñar." /><nav className="incubation-links" aria-label="Secciones de Incubadora"><Link to="/incubadora">Proceso</Link><Link to="/incubadora/catalogo">Catálogo</Link><Link to="/incubadora/registro">Registra tu proyecto</Link></nav>{section !== 'catalogo' && <Panel><p>Identificamos tu necesidad y etapa, brindamos atención, acordamos una actividad y damos seguimiento con una fecha de revisión.</p><Stepper steps={stages} label="Etapas de la Incubadora" /><p>El usuario debe salir sabiendo qué hará, qué entregará y cuándo se revisará.</p><Link className="button" to={user ? user.rol === 'externo' ? '/externo/solicitud' : user.rol === 'admin' ? '/coordinador/seguimiento' : '/emprendedor/proyectos/nuevo' : '/registro'}>Quiero registrar mi proyecto</Link><p className="helper">La consulta es pública. La cuenta confirma el registro y protege los datos del expediente. Si tu cuenta es externa, accede a Solicitud de ingreso desde su menú.</p></Panel>}{section === "registro" && <><p>Confirma con una cuenta de emprendedor. El perfil del diagnóstico puede ser alumno, docente, egresado o público externo.</p>{!user && <p><Link to="/login" target="_blank" rel="noopener noreferrer">Iniciar sesión en otra pestaña</Link> o <Link to="/registro" target="_blank" rel="noopener noreferrer">crear cuenta</Link>; vuelve a esta pestaña para conservar la captura.</p>}<DiagnosticForm key={user?.id || 'anonymous'} newRegistration person={user} /></>}{feedback(remote)}{remote.loading ? <Skeleton /> : stages.map((stage, index) => <Panel key={stage} title={`${String(index + 1).padStart(2, '0')} ${stage}`}>{services.filter(service => service.etapa === index + 1 && (!id || service.id === id)).map(service => <article key={service.id}><h3><Link to={`/incubadora/catalogo/${service.id}`}>{service.nombre}</Link></h3><p><strong>Objetivo:</strong> {service.objetivo}</p><p><strong>Resultado esperado:</strong> {service.resultado_esperado}</p><p>Nivel {service.nivel}: {['Atención directa', 'Orientación y preparación', 'Canalización especializada'][service.nivel - 1]}</p>{service.canalizacion && <p>Canalización: {service.canalizacion}</p>}</article>)}{!services.some(service => service.etapa === index + 1) && <p>[Por definir: catálogo institucional validado]</p>}</Panel>)}<PublicFAQ section="incubadora" /></div></PublicLayout>;
 }
 
 function EvidenceFields({ projectId, current = {} }) {

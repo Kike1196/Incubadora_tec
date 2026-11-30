@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import defer
-from app.models import Innovacion, EquipoInnovaTec, ConvocatoriaInnovaTec, IntegranteInnovaTec, DocumentoInnovaTec, ArchivoConvocatoriaInnovaTec
+from app.models import Innovacion, EquipoInnovaTec, ConvocatoriaInnovaTec, IntegranteInnovaTec, DocumentoInnovaTec, ArchivoConvocatoriaInnovaTec, RolUsuario
 from app.modules.compartido.services import admin, record, fail, serialized
 
 TRANSITIONS = {
@@ -23,7 +23,9 @@ def audit(row, user, action, **details):
 def team_access(db, user, key, lock=True):
     team = record(db, EquipoInnovaTec, key)
     source = record(db, Innovacion, team.innovacion_id, lock=lock)
-    if not admin(user) and source.user != user.id:
+    assigned_teacher = user.rol == RolUsuario.docente and not lock and db.scalar(select(IntegranteInnovaTec.id).where(IntegranteInnovaTec.equipo_id == team.id, IntegranteInnovaTec.usuario_id == user.id, IntegranteInnovaTec.tipo == 'asesor', IntegranteInnovaTec.vigente).limit(1)) is not None
+    owns_proposal = user.rol == RolUsuario.estudiante and source.user == user.id
+    if not admin(user) and not owns_proposal and not assigned_teacher:
         fail("No tienes acceso a este equipo.", 403)
     if lock:
         team = record(db, EquipoInnovaTec, key, lock=True)

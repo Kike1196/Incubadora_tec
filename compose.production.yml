@@ -26,7 +26,6 @@ services:
       DB_PASSWORD: ${LOCAL_DB_PASSWORD:?Set LOCAL_DB_PASSWORD}
       DB_SSLMODE: disable
       JWT_SECRET: ${LOCAL_JWT_SECRET:?Set LOCAL_JWT_SECRET}
-      DOCUMENT_STORAGE: local
       DEMO_PAYMENTS_ENABLED: "false"
     depends_on:
       db:

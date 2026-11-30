@@ -8,23 +8,33 @@ ver [gestion del boletin](boletin.md).
 
 | Modulo | Operaciones | Comprobacion |
 |---|---|---|
-| Usuarios y roles | Alta, edicion, acceso por rol, proteccion de cuenta propia y cuentas con historial | HTTP; no se permite degradar a un coordinador con tutorias confirmadas |
-| Eventos e inscripciones | Catalogo, alta, edicion, desactivacion, reserva gratuita y cancelacion | HTTP; concurrencia por el ultimo lugar, permisos, precio y cupo |
+| Usuarios y roles | Alta, edicion, acceso por rol y separacion de coordinaciones Incubadora/InnovaTec | HTTP; no se permite degradar a un coordinador con tutorias confirmadas |
+| Eventos e inscripciones | Catalogo, alta, edicion, desactivacion, reserva gratuita y cancelacion | HTTP; concurrencia por el ultimo lugar, permisos por departamento, precio y cupo |
 | Tutorias | Disponibilidad propia, reserva, cancelacion, conclusion e historial | HTTP; bloqueo de solapamientos, horarios vencidos y coordinadores no disponibles |
 | Seguimiento | Proyectos, integrantes, avances, tareas, estatus y comentarios | HTTP; aislamiento entre proyectos y persistencia |
 | Registros y solicitudes | Borrador, anexos, revision, correcciones, aprobacion y conversion de externo a emprendedor | HTTP; descarga Word y permisos de revision |
 | Reportes | Proyectos, emprendedores, avances, estadisticas y exportacion CSV | Datos de la API y renderizado; cuenta integrantes y especialidades fuera del catalogo inicial |
-| Pagos | Consulta de movimientos y comprobantes de prueba | Pruebas locales de pago simulado y reembolso; los cobros reales siguen deshabilitados |
+| Pagos | Cuenta bancaria por evento, carga de comprobante y revision manual de coordinacion | HTTP; valida imagen, permisos, rechazo/reenvio y confirmacion; no integra una pasarela |
 | Innovación | Borrador, edición, envío a revisión, observaciones, correcciones, aprobación/rechazo, etapas y exportación CSV | HTTP; propiedad, duplicados, estados desactualizados, historial y avance Local → Regional → Nacional |
-| Asistencia y constancias | Confirmación/corrección de asistencia y descarga PDF por participante o coordinación | HTTP; no se emiten sin asistencia ni para otro participante; revisión visual de nombres largos |
+| Certificados de actividades | Plantillas editables, fondo PDF/imagen, emision opcional por actividad y descarga PDF | HTTP; departamentos aislados, variables de participante/evento y asistencia confirmada |
 
-No se afirma que exista una pasarela de pagos real. Hace falta elegir y configurar
-un proveedor, validar su notificacion de pago y conciliacion antes de habilitar cobros.
+No se integra una pasarela de pagos. La coordinacion registra la cuenta del evento;
+la persona participante sube una imagen del comprobante y la coordinacion del mismo
+departamento la acepta o rechaza manualmente.
 
 ## Reglas de uso
 
 - Los horarios de eventos y tutorias corresponden a `America/Mexico_City`,
   independientemente de la zona del servidor o del navegador.
+- La coordinacion de Incubadora solo administra sus eventos, proyectos y pagos;
+  la de InnovaTec solo los de su departamento. El perfil Administrador institucional
+  conserva acceso a ambos. Estudiantes y participantes pueden consultar actividades
+  de los dos departamentos.
+- Las cuentas coordinadoras y su departamento se administran desde Coordinacion →
+  Usuarios y Roles. La primera cuenta coordinadora puede asignar el perfil
+  Administrador institucional; solo ese perfil puede gestionar ambos departamentos.
+  La cuenta inicial sin perfil queda limitada a Incubadora hasta que se asigne un
+  departamento; administrar accesos no concede acceso a los módulos de ambos departamentos.
 - No se puede reservar una tutoria ni inscribirse en un evento que ya comenzo.
 - Cada coordinador administra sus propios bloques de disponibilidad. La agenda
   general permite a coordinacion consultar y resolver sesiones.
@@ -44,12 +54,18 @@ un proveedor, validar su notificacion de pago y conciliacion antes de habilitar 
   Coordinación revisa las propuestas enviadas y debe indicar observaciones al
   solicitar correcciones o rechazar. Las propuestas aprobadas avanzan una etapa
   a la vez. La participación oficial sigue sujeta a la convocatoria institucional.
+- Las plantillas se editan desde Coordinacion → Certificados (`/coordinador/certificados`).
+  Se pueden combinar textos, imagenes y un fondo de una pagina PDF o imagen. Al
+  crear/editar una actividad, activa la opcion de emitir certificado o diploma y
+  selecciona una plantilla del mismo departamento. La emision se habilita despues
+  de que coordinacion confirme la asistencia; el PDF rellena nombre, actividad,
+  fecha, modalidad, sede y folio. El sistema no agrega firmas ni sellos oficiales:
+  usa unicamente recursos institucionales aprobados por quien administra el diseño.
 - Coordinación confirma o corrige asistencia desde Eventos → Inscripciones después
   de iniciar el evento. La inscripción debe estar confirmada. El participante
-  descarga su constancia desde Mis inscripciones; coordinación también puede
-  descargarla. La constancia incluye nombre, actividad, fecha, modalidad y folio,
-  sin firmas ni sellos institucionales. Una corrección de asistencia impide nuevas
-  descargas; no puede invalidar copias descargadas previamente.
+  descarga el certificado desde Mis inscripciones; coordinación también puede
+  descargarlo. Una corrección de asistencia impide nuevas descargas; no puede
+  invalidar copias descargadas previamente.
 - Una inscripción con asistencia confirmada no se cancela ni elimina. Primero
   coordinación debe corregir la asistencia si fue registrada por error.
 
@@ -69,23 +85,15 @@ pruebas de horarios, borradores y teléfonos, 53 páginas y 49 enlaces de interf
 controles de propuestas y asistencia, y compilación de producción. Las constancias
 PDF se renderizan y revisan con nombres normales, largos y caracteres especiales.
 La imagen final de producción también pasó las 21 pruebas de backend. La
-validación de estos cambios en AWS pasó el 6 de octubre de 2026 mediante
-`./scripts/verify-aws.ps1 -PortalFlow`: RDS con TLS, identidad del rol ECS,
-S3 cifrado, flujos del portal, Innovación, asistencia y constancias privadas.
 La revisión interactiva en navegador sigue pendiente; la conexión al navegador
 falló durante la sesión de implementación. Las comprobaciones de interfaz son
 de renderizado y HTTP, no de interacción con clics en un navegador.
 
 Antes de ejecutar esta versión en un entorno existente, instalar las dependencias
-actualizadas del backend y ejecutar `alembic upgrade head`. La migración
-`073dc19b5210` añade los campos de asistencia y conserva las inscripciones previas
-sin asistencia confirmada. En Docker, reconstruir backend incorpora ReportLab.
+actualizadas del backend y ejecutar `alembic upgrade head`. La migracion
+`b6d2c4e8f901` agrega el alcance por departamento y las plantillas de certificados.
+En Docker, reconstruir backend incorpora las dependencias de renderizado PDF.
 
-Para comprobar el despliegue, `./scripts/verify-aws.ps1 -PortalFlow` prueba por HTTPS
-cuentas temporales, registro, documentos privados, avances, tareas, eventos
-gratuitos, cupos, cancelaciones, tutorias y el ciclo de rechazo, correccion y
-admision de una solicitud externa. Incluye el ciclo de revisión y correcciones
-de Innovación, el avance de etapas, asistencia y constancias PDF con permisos.
-También comprueba TLS con RDS, la identidad ECS y cifrado AES256 en S3, y que el
-servidor rechace pagos simulados en AWS. Limpia sus registros SQL y borra logicamente sus objetos S3;
-el versionado puede conservar versiones anteriores. Ejecutar deliberadamente.
+Para revisar flujos localmente, usa la guía de [uso local](uso-local.md) y la
+verificación aislada de `scripts/verify-design-local.ps1`. Esta crea una base
+temporal y cuentas sintéticas; no utiliza datos de desarrollo.

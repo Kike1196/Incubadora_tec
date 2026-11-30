@@ -2,9 +2,8 @@
 .local/
 backend/venv/
 backend/.env
-backend/.aws-documentos-session.json
 backend/.env.example
-frontend/node_modules/
+node_modules/
 frontend/dist/
 frontend/.test-browser-*/
 frontend/.env

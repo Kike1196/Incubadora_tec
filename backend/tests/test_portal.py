@@ -167,6 +167,10 @@ class PortalTest(unittest.TestCase):
         self.request('PUT', f'/portal/gobierno/perfiles/{manager_id}', {'version': 0, 'perfil': 'administrador', 'motivo': 'Bootstrap sintético'}, coordinator)
         self.request('GET', '/portal/state', token=coordinator, status=401)
         coordinator = self.login('admin@example.com')
+        state = self.request('GET', '/portal/state', token=coordinator)
+        self.assertEqual(state['user']['departamento'], 'institucional')
+        self.request('GET', '/portal/innovatec/convocatorias', token=coordinator)
+        self.request('GET', '/portal/incubadora/indicadores', token=coordinator)
         engine = create_engine(self.url)
         with Session(engine) as db:
             second = Usuario(nombre='Coordinador sin perfil', correo='f_coordinator@example.com', rol=RolUsuario.admin, password_hash=hash_password('TestPass2026!'))
@@ -253,7 +257,7 @@ class PortalTest(unittest.TestCase):
             connection.execute(text(f'CREATE DATABASE "{cls.name}"'))
         cls.addClassCleanup(cls.drop_database)
         cls.url = make_url(settings.database_url).set(database=cls.name)
-        cls.env = dict(os.environ, DATABASE_URL=cls.url.render_as_string(hide_password=False), DEMO_PAYMENTS_ENABLED="true", DOCUMENT_STORAGE="local")
+        cls.env = dict(os.environ, DATABASE_URL=cls.url.render_as_string(hide_password=False), DEMO_PAYMENTS_ENABLED="true")
         subprocess.run(["alembic", "upgrade", "head"], env=cls.env, check=True, capture_output=True)
         engine = create_engine(cls.url)
         with Session(engine) as db:
@@ -334,6 +338,48 @@ class PortalTest(unittest.TestCase):
         self.assertEqual(response.status, status, result)
         return json.loads(result)
 
+    def upload_payment_receipt(self, payment, token, content, name="proof.png", deposit_date=None, status=201):
+        boundary = "receipt-" + uuid4().hex
+        deposit_date = deposit_date or date.today().isoformat()
+        body = (
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"fecha_deposito\"\r\n\r\n{deposit_date}\r\n"
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\n"
+            f"Content-Type: image/png\r\n\r\n"
+        ).encode() + content + f"\r\n--{boundary}--\r\n".encode()
+        req = Request(
+            self.base + f"/portal/payments/{payment}/receipt",
+            data=body,
+            headers={"Authorization": "Bearer " + token, "Content-Type": f"multipart/form-data; boundary={boundary}"},
+            method="POST",
+        )
+        try:
+            response = urlopen(req, timeout=20)
+        except HTTPError as error:
+            response = error
+        result = response.read()
+        self.assertEqual(response.status, status, result)
+        return json.loads(result)
+
+    def upload_certificate_reference(self, template, token, content, name="background.pdf", status=200):
+        boundary = "certificate-" + uuid4().hex
+        body = (
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\n"
+            "Content-Type: application/pdf\r\n\r\n"
+        ).encode() + content + f"\r\n--{boundary}--\r\n".encode()
+        req = Request(
+            self.base + f"/portal/certificates/templates/{template}/reference",
+            data=body,
+            headers={"Authorization": "Bearer " + token, "Content-Type": f"multipart/form-data; boundary={boundary}"},
+            method="POST",
+        )
+        try:
+            response = urlopen(req, timeout=20)
+        except HTTPError as error:
+            response = error
+        result = response.read()
+        self.assertEqual(response.status, status, result)
+        return json.loads(result)
+
     def test_documentos_revision_correcciones_y_permisos(self):
         from app.models import Proyecto
         owner = self.create_user("documents_owner")
@@ -389,7 +435,25 @@ class PortalTest(unittest.TestCase):
         owner = self.create_user('innova_owner')
         self.create_user('innova_intruder')
         token, intruder = self.login('innova_owner@example.com'), self.login('innova_intruder@example.com')
-        coordinator = self.login('admin@example.com')
+        manager = self.login('admin@example.com')
+        coordinator_id = str(uuid4())
+        self.request('PUT', f'/portal/users/{coordinator_id}', {
+            'nombre': 'Coordinación InnovaTec sintética',
+            'correo': 'innova_coordinator@example.com',
+            'rol': 'admin',
+            'password': 'TestPass2026!',
+        }, manager)
+        self.request('PUT', f'/portal/gobierno/perfiles/{coordinator_id}', {
+            'version': 0,
+            'perfil': 'sin_perfil',
+            'departamento': 'innovatec',
+            'motivo': 'Cuenta sintética para el flujo InnovaTec.',
+        }, manager)
+        coordinator = self.login('innova_coordinator@example.com')
+        teacher_id = str(uuid4())
+        self.request('POST', '/auth/registro', {'nombre': 'Docente no autorizado', 'correo': 'self-docente@example.com', 'password': 'TestPass2026!', 'rol': 'docente'}, status=403)
+        self.request('PUT', f'/portal/users/{teacher_id}', {'nombre': 'Docente de prueba', 'correo': 'innova_advisor@example.com', 'password': 'TestPass2026!', 'rol': 'docente', 'especialidad': 'Innovación'}, coordinator)
+        teacher = self.login('innova_advisor@example.com')
         key, team_id = str(uuid4()), str(uuid4())
         category = INNOVATION_CATALOG['certamen']['items'][0][0]
         day = today()
@@ -399,6 +463,7 @@ class PortalTest(unittest.TestCase):
         self.request('PUT', f'/portal/innovatec/convocatorias/{key}', {**call, 'apertura': True}, coordinator, status=422)
         saved_call = self.request('PUT', f'/portal/innovatec/convocatorias/{key}', call, coordinator)
         self.assertEqual(self.request('GET', '/public/innovatec/convocatorias')[0]['id'], key)
+        self.assertTrue(any(item['id'] == key for item in self.request('GET', '/portal/innovatec/convocatorias', token=teacher)))
         body = {'id': team_id, 'convocatoria_id': key, 'nombre': 'Proyecto InnovaTec temporal', 'equipo': 'Equipo temporal', 'descripcion': 'Propuesta de prueba con Unicode: innovación.', 'categoria': category, 'acepto_privacidad': True, 'version_convocatoria': saved_call['version'], 'integrantes': [{'nombre': 'Alumna de prueba', 'correo': 'innova_owner@example.com', 'carrera': 'Carrera de prueba', 'semestre': 4, 'tipo': 'participante'}, {'nombre': 'Docente de prueba', 'correo': 'innova_advisor@example.com', 'tipo': 'asesor'}]}
         self.request('POST', '/portal/innovatec/equipos', body, status=401)
         self.request('POST', '/portal/innovatec/equipos', {**body, 'estado': 'acreditado'}, token, status=422)
@@ -410,7 +475,16 @@ class PortalTest(unittest.TestCase):
         self.assertEqual(registered[0]['folio'], registered[1]['folio'])
         self.assertEqual(self.request('GET', '/portal/innovatec/equipos', token=token)['total'], 1)
         self.assertEqual(self.request('GET', '/portal/innovatec/equipos', token=intruder)['items'], [])
+        self.assertEqual(self.request('GET', '/portal/innovatec/equipos', token=teacher)['items'], [])
         self.request('GET', f'/portal/innovatec/equipos/{team_id}', token=intruder, status=403)
+        advisor_id = next(m['id'] for m in team['integrantes'] if m['tipo'] == 'asesor')
+        assigned = self.request('PUT', f'/portal/innovatec/equipos/{team_id}/asesores/{advisor_id}', {'docente_id': teacher_id}, coordinator)
+        self.assertEqual(next(m['usuario_id'] for m in assigned['integrantes'] if m['id'] == advisor_id), teacher_id)
+        team = assigned
+        self.assertEqual(self.request('GET', '/portal/innovatec/equipos', token=teacher)['total'], 1)
+        self.assertEqual(self.request('GET', f'/portal/innovatec/equipos/{team_id}', token=teacher)['id'], team_id)
+        self.request('GET', f'/portal/innovatec/equipos/{str(uuid4())}', token=teacher, status=404)
+        self.request('POST', f'/portal/innovatec/equipos/{team_id}/estado', {'estado': 'baja', 'version': team['version'], 'motivo': 'No autorizado'}, teacher, status=403)
         self.request('POST', f'/portal/innovatec/equipos/{team_id}/canalizar', token=token, status=403)
         self.request('POST', f'/portal/innovatec/equipos/{team_id}/canalizar', token=coordinator, status=409)
         self.request('POST', f'/portal/innovatec/equipos/{team_id}/estado', {'estado': 'acreditado', 'version': team['version'], 'motivo': 'Intento de salto'}, coordinator, status=409)
@@ -486,7 +560,10 @@ class PortalTest(unittest.TestCase):
         self.request('GET', f"/portal/innovatec/integrantes/{member['id']}/diploma.pdf", token=intruder, status=403)
         diploma_bytes = self.request('GET', f"/portal/innovatec/integrantes/{member['id']}/diploma.pdf", token=token, binary=True)
         self.assertTrue(diploma_bytes.startswith(b'%PDF-'))
-        self.assertGreater(len(diploma_bytes), 50000)
+        from pypdf import PdfReader
+        diploma_text = "\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(diploma_bytes)).pages)
+        self.assertIn(member['nombre'], diploma_text)
+        self.assertIn(body['nombre'], diploma_text)
         self.request('PUT', f"/portal/innovatec/integrantes/{member['id']}/diploma", delivery, coordinator, status=409)
         self.request('GET', '/portal/innovatec/diplomas', token=token, status=403)
         self.assertEqual(self.request('GET', '/portal/innovatec/diplomas?estado=entregado', token=coordinator)['total'], 1)
@@ -598,8 +675,9 @@ class PortalTest(unittest.TestCase):
         self.assertEqual(stats['actividades_completadas'], 1)
         self.request('GET', '/portal/incubadora/indicadores?desde=2026-02-02&hasta=2026-01-01', token=coordinator, status=422)
         public_id = str(uuid4())
-        registration = {**diagnosis, 'proyecto_id': None, 'nombre': 'Registro simplificado temporal', 'producto_servicio': 'Servicio de prueba'}
+        registration = {**diagnosis, 'proyecto_id': None, 'nombre': 'Registro simplificado temporal', 'producto_servicio': 'Servicio de prueba', 'sector': 'Tecnología', 'integrantes': 2, 'problema': 'Problema sintético', 'necesidad': 'Necesidad sintética', 'clientes_potenciales': 'Comunidad estudiantil', 'diferenciador': 'Propuesta sintética', 'objetivo_incubacion': 'Validar el modelo', 'propuesta_valor': 'Ahorro de tiempo', 'fuentes_ingreso': 'Venta del servicio', 'competencia': 'Alternativas actuales', 'confirmacion_nombre': owner['nombre']}
         self.request('POST', f'/portal/incubadora/registro/{public_id}', registration, coordinator, status=403)
+        self.request('POST', f'/portal/incubadora/registro/{public_id}', {**registration, 'confirmacion_nombre': 'Otra persona'}, token, status=422)
         with ThreadPoolExecutor(2) as pool:
             results = list(pool.map(lambda _: self.request('POST', f'/portal/incubadora/registro/{public_id}', registration, token, status=201), range(2)))
         self.assertEqual(results[0]['id'], results[1]['id'])
@@ -694,11 +772,13 @@ class PortalTest(unittest.TestCase):
         data.update({"identificacion.numero_solicitantes": "1", "principal.discapacidad": "No", "principal.cp": "25000", "empresa.nombre": project["nombre"], "descripcion.problema": project["descripcion"], "descripcion.producto": project["producto_servicio"]})
         files = {"principal." + doc["key"]: {"name": doc["key"] + ".pdf", "data": base64.b64encode(b"%PDF-1.4 test").decode()} for doc in SPEC["documents"]}
         key = str(uuid4())
-        payload = {"datos": data, "archivos": files, "estatus": "Borrador"}
+        payload = {"datos": data, "archivos": files, "estatus": "Borrador", "wizard_step": 8}
         self.request("PUT", f"/portal/initialRegistrations/{key}", {"datos": data, "estatus": "Pendiente"}, token, status=422)
         self.request("PUT", f"/portal/initialRegistrations/{key}", {**payload, "administracion": {"control.autorizo_nombre": "Fraude"}}, token, status=403)
         self.request("PUT", f"/portal/initialRegistrations/{key}", {**payload, "administracion": {"control.bloque_1.autorizo_nombre": "Fraude"}}, token, status=403)
         self.request("PUT", f"/portal/initialRegistrations/{key}", payload, token)
+        persisted = next(r for r in self.request("GET", "/portal/state", token=token)["data"]["initialRegistrations"] if r["id"] == key)
+        self.assertEqual(persisted["wizard_step"], 8)
         self.request("GET", f"/portal/initial-registrations/{key}/download", token=token, status=409)
         self.request("GET", f"/portal/initial-registrations/{key}/download", status=401)
         self.request("PUT", f"/portal/projects/{uuid4()}", {**project, "fecha": date.today().isoformat(), "registro_id": key}, token, status=422)
@@ -827,17 +907,31 @@ class PortalTest(unittest.TestCase):
         self.assertEqual(len(regs), 1)
         self.request("DELETE", f"/portal/registrations/{regs[0]['id']}", token=ext, status=403)
         self.request("DELETE", f"/portal/registrations/{regs[0]['id']}", token=admin)
-        self.request("PUT", f"/portal/events/{eventid}", {**event, "precio": 350}, admin)
-        self.request("POST", f"/portal/events/{eventid}/register", {}, a, status=400)
-        rejected = self.request("POST", f"/portal/events/{eventid}/register", {"resultado": "Rechazado"}, a)
-        self.assertFalse(rejected["confirmed"])
-        self.assertTrue(self.request("POST", f"/portal/events/{eventid}/register", {"resultado": "Pagado", "importe": 1}, a)["confirmed"])
+        self.request("PUT", f"/portal/events/{eventid}", {**event, "precio": 350}, admin, status=400)
+        paid_event = {**event, "precio": 350, "cuenta_pago": "012345678901234567", "titular_pago": "Instituto de prueba", "banco_pago": "Banco de prueba"}
+        self.request("PUT", f"/portal/events/{eventid}", paid_event, admin)
+        pending = self.request("POST", f"/portal/events/{eventid}/register", {}, a)
+        self.assertFalse(pending["confirmed"])
+        self.assertTrue(pending["requires_receipt"])
+        payment_id = pending["payment_id"]
+        from PIL import Image
+        receipt_image = BytesIO()
+        Image.new("RGB", (4, 4), (112, 34, 61)).save(receipt_image, format="PNG")
+        proof = receipt_image.getvalue()
+        self.upload_payment_receipt(payment_id, b, proof, status=403)
+        self.upload_payment_receipt(payment_id, a, b"not an image", status=422)
+        self.upload_payment_receipt(payment_id, a, proof)
+        receipt = self.request("GET", f"/portal/payments/{payment_id}/receipt", token=a, binary=True)
+        self.assertEqual(receipt[:8], b"\x89PNG\r\n\x1a\n")
+        self.request("POST", f"/portal/payments/{payment_id}/review", {"estatus": "Rechazado", "estatus_anterior": "En revisión"}, admin, status=422)
+        self.request("POST", f"/portal/payments/{payment_id}/review", {"estatus": "Rechazado", "estatus_anterior": "En revisión", "observaciones": "El comprobante no permite leer el importe."}, admin)
+        self.upload_payment_receipt(payment_id, a, proof)
+        self.request("POST", f"/portal/payments/{payment_id}/review", {"estatus": "Pagado", "estatus_anterior": "En revisión"}, admin)
         payments = self.request("GET", "/portal/state", token=a)["data"]["payments"]
         self.assertEqual(next(p for p in payments if p["estatus"] == "Pagado")["importe"], 350)
         self.assertEqual(self.request("GET", "/portal/state", token=b)["data"]["payments"], [])
         reg = self.request("GET", "/portal/state", token=a)["data"]["registrations"][0]
-        self.request("DELETE", f"/portal/registrations/{reg['id']}", token=a)
-        self.assertIn("Reembolsado", [p["estatus"] for p in self.request("GET", "/portal/state", token=a)["data"]["payments"]])
+        self.request("DELETE", f"/portal/registrations/{reg['id']}", token=a, status=409)
 
         slotid = str(uuid4())
         slot = {"fecha": future, "inicio": "09:00", "fin": "10:00"}
@@ -992,13 +1086,45 @@ class PortalTest(unittest.TestCase):
 
     def test_event_attendance_certificates_and_permissions(self):
         from app.models import Evento, Inscripcion
+        from reportlab.lib.pagesizes import A4, landscape
+        from reportlab.pdfgen import canvas
+        from pypdf import PdfReader
         person = self.create_user("certificate_owner", "externo")
         self.create_user("certificate_intruder")
         owner = self.login("certificate_owner@example.com")
         intruder = self.login("certificate_intruder@example.com")
         coordinator = self.login("admin@example.com")
         event_id, registration_id = str(uuid4()), str(uuid4())
-        event = {"nombre": "Taller de participación", "descripcion": "Taller académico", "tipo": "Participación verificada", "fecha": (date.today() + timedelta(days=2)).isoformat(), "hora": "10:00", "cupo": 20, "precio": 0, "modalidad": "Presencial", "estatus": "Activo"}
+        template_id = str(uuid4())
+        template = {
+            "nombre": "Plantilla sintética de participación",
+            "departamento": "incubadora",
+            "configuracion": {
+                "orientacion": "horizontal",
+                "elements": [
+                    {"type": "text", "text": "CONSTANCIA DE PRUEBA", "x": 40, "y": 35, "width": 514, "height": 42, "fontSize": 23, "color": "#70223d", "align": "center", "bold": True},
+                    {"type": "text", "text": "{{nombre}}", "x": 40, "y": 145, "width": 514, "height": 42, "fontSize": 24, "color": "#2b2b2e", "align": "center", "bold": True},
+                    {"type": "text", "text": "{{evento}} · {{fecha}} · {{sede}}", "x": 40, "y": 275, "width": 514, "height": 30, "fontSize": 12, "color": "#625d60", "align": "center"},
+                ],
+            },
+        }
+        self.request("GET", "/portal/certificates/templates", token=owner, status=403)
+        logo = BytesIO()
+        from PIL import Image
+        Image.new("RGB", (4, 4), (112, 34, 61)).save(logo, format="PNG")
+        self.request("PUT", f"/portal/certificates/templates/{template_id}", template, coordinator)
+        template["configuracion"]["elements"].append({
+            "type": "image",
+            "src": "data:image/png;base64," + base64.b64encode(logo.getvalue()).decode(),
+            "x": 45, "y": 330, "width": 28, "height": 28,
+        })
+        self.request("PUT", f"/portal/certificates/templates/{template_id}", template, coordinator)
+        background = BytesIO()
+        background_pdf = canvas.Canvas(background, pagesize=landscape(A4))
+        background_pdf.drawString(40, 30, "FONDO SINTÉTICO")
+        background_pdf.save()
+        self.upload_certificate_reference(template_id, coordinator, background.getvalue())
+        event = {"nombre": "Taller de participación", "descripcion": "Taller académico", "tipo": "Participación verificada", "fecha": (date.today() + timedelta(days=2)).isoformat(), "hora": "10:00", "cupo": 20, "precio": 0, "modalidad": "Presencial", "sede": "Auditorio de prueba", "emite_certificado": True, "plantilla_certificado_id": template_id, "estatus": "Activo"}
         self.request("POST", "/portal/event-types", {"nombre": "Participación verificada"}, coordinator)
         self.request("PUT", f"/portal/events/{event_id}", event, coordinator)
         self.request("POST", f"/portal/events/{event_id}/register", {}, owner)
@@ -1020,6 +1146,12 @@ class PortalTest(unittest.TestCase):
         self.request("POST", attendance, {"asistio": True}, coordinator)
         pdf = self.request("GET", certificate, token=owner, binary=True)
         self.assertTrue(pdf.startswith(b"%PDF-"))
+        extracted = "\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(pdf)).pages)
+        self.assertIn(person["nombre"], extracted)
+        self.assertIn(event["nombre"], extracted)
+        self.assertIn(event["sede"], extracted)
+        self.assertIn("FONDO SINTÉTICO", extracted)
+        self.assertNotIn("{{nombre}}", extracted)
         self.assertTrue(self.request("GET", certificate, token=coordinator, binary=True).startswith(b"%PDF-"))
         self.request("DELETE", f"/portal/registrations/{registration_id}", token=owner, status=409)
         self.request("DELETE", f"/portal/registrations/{registration_id}", token=coordinator, status=409)
@@ -1032,6 +1164,102 @@ class PortalTest(unittest.TestCase):
         self.request("GET", certificate, token=owner, status=409)
         self.request("DELETE", f"/portal/registrations/{registration_id}", token=owner)
         self.request("GET", certificate, token=owner, status=404)
+
+    def test_event_department_isolation_and_participant_visibility(self):
+        from app.models import Evento, PerfilAcceso, TipoEvento, Usuario
+        manager = self.login("admin@example.com")
+        manager_state = self.request("GET", "/portal/state", token=manager)
+        self.assertEqual(manager_state["user"]["departamento"], "incubadora")
+        self.request("GET", "/portal/incubadora/indicadores", token=manager)
+        self.request("GET", "/portal/innovatec/convocatorias", token=manager, status=403)
+        self.request("POST", "/portal/event-types", {"nombre": "Actividad departamental de prueba"}, manager)
+        coordinator_id = str(uuid4())
+        self.request("PUT", f"/portal/users/{coordinator_id}", {
+            "nombre": "Coordinación InnovaTec sintética",
+            "correo": "isolation_innovatec@example.com",
+            "rol": "admin",
+            "password": "TestPass2026!",
+        }, manager)
+        self.request("PUT", f"/portal/gobierno/perfiles/{coordinator_id}", {
+            "version": 0,
+            "perfil": "sin_perfil",
+            "departamento": "innovatec",
+            "motivo": "Cuenta sintética para comprobar aislamiento.",
+        }, manager)
+        innovatec = self.login("isolation_innovatec@example.com")
+        self.request("GET", "/portal/incubadora/indicadores", token=innovatec, status=403)
+        self.assertEqual(self.request("GET", "/portal/certificates/templates", token=innovatec), [])
+
+        incubadora_id = str(uuid4())
+        self.request("PUT", f"/portal/users/{incubadora_id}", {
+            "nombre": "Coordinación Incubadora sintética",
+            "correo": "isolation_incubadora@example.com",
+            "rol": "admin",
+            "password": "TestPass2026!",
+        }, manager)
+        self.request("PUT", f"/portal/gobierno/perfiles/{incubadora_id}", {
+            "version": 0,
+            "perfil": "sin_perfil",
+            "departamento": "incubadora",
+            "motivo": "Cuenta sintética para comprobar aislamiento.",
+        }, manager)
+        incubadora = self.login("isolation_incubadora@example.com")
+
+        day = date.today() + timedelta(days=8)
+        event_id = str(uuid4())
+        event = {
+            "nombre": "Actividad InnovaTec sintética",
+            "descripcion": "Evento aislado para prueba automatizada.",
+            "tipo": "Actividad departamental de prueba",
+            "departamento": "innovatec",
+            "fecha": day.isoformat(),
+            "hora": "10:00",
+            "cupo": 20,
+            "precio": 0,
+            "modalidad": "Presencial",
+            "estatus": "Activo",
+        }
+        incubadora_event_id = str(uuid4())
+        self.request("PUT", f"/portal/events/{incubadora_event_id}", {
+            **event,
+            "nombre": "Actividad Incubadora sintética",
+            "departamento": "incubadora",
+        }, manager)
+        self.request("PUT", f"/portal/events/{event_id}", event, innovatec)
+        self.request("PUT", f"/portal/events/{event_id}", event, incubadora, status=403)
+        events = self.request("GET", "/portal/state", token=innovatec)["data"]["events"]
+        self.assertIn(event_id, [item["id"] for item in events])
+        self.assertNotIn(incubadora_event_id, [item["id"] for item in events])
+        events = self.request("GET", "/portal/state", token=incubadora)["data"]["events"]
+        self.assertIn(incubadora_event_id, [item["id"] for item in events])
+        self.assertNotIn(event_id, [item["id"] for item in events])
+
+        participant = self.create_user("department_participant")
+        token = self.login("department_participant@example.com")
+        self.request("POST", f"/portal/events/{event_id}/register", {}, token)
+        visible = self.request("GET", "/portal/state", token=token)["data"]["events"]
+        self.assertIn(event_id, [item["id"] for item in visible])
+        self.assertIn(incubadora_event_id, [item["id"] for item in visible])
+        registrations = self.request("GET", "/portal/state", token=token)["data"]["registrations"]
+        self.request("DELETE", f"/portal/registrations/{registrations[0]['id']}", token=token)
+        engine = create_engine(self.url)
+        with Session(engine) as db:
+            for event_key in (UUID(event_id), UUID(incubadora_event_id)):
+                event_row = db.get(Evento, event_key)
+                if event_row:
+                    db.delete(event_row)
+            for account_key in (UUID(coordinator_id), UUID(incubadora_id), UUID(participant["id"])):
+                profile_row = db.get(PerfilAcceso, account_key)
+                if profile_row:
+                    db.delete(profile_row)
+                account = db.get(Usuario, account_key)
+                if account:
+                    db.delete(account)
+            event_type = db.scalar(select(TipoEvento).where(TipoEvento.nombre == "Actividad departamental de prueba"))
+            if event_type:
+                db.delete(event_type)
+            db.commit()
+        engine.dispose()
 
     def test_innovation_review_corrections_stages_and_permissions(self):
         self.create_user("innovation_owner")

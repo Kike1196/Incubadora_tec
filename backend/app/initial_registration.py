@@ -1,4 +1,4 @@
-"""Validación del formato DGEST-MIdE-CI-F-01 y sus anexos."""
+"""Validación del registro simplificado y de los formatos históricos."""
 import base64
 import binascii
 import json
@@ -12,6 +12,12 @@ from app.schemas.validation import valid_text
 
 SPEC = json.loads(Path(__file__).with_name("registration_fields.json").read_text(encoding="utf-8"))
 CATEGORIES = ("convencionales", "discapacitados", "indigenas", "mujeres", "hombres", "total")
+SIMPLIFIED_FORMAT = SPEC["simplified_form"]["format"]
+SIMPLIFIED_FIELDS = {
+    field["key"]: field
+    for section in SPEC["simplified_form"]["sections"]
+    for field in section["fields"]
+}
 
 
 def invalid(message):
@@ -29,6 +35,10 @@ def participants(data):
 
 
 def fields(data, administrative=False):
+    if not administrative and data.get("registro.formato") == SIMPLIFIED_FORMAT:
+        yield "registro.formato", dict(label="Formato de registro", type="select", required=False,
+                                        options=[SIMPLIFIED_FORMAT])
+        yield from SIMPLIFIED_FIELDS.items()
     for section in SPEC["sections"]:
         if section["admin"] != administrative:
             continue
@@ -53,6 +63,7 @@ def fields(data, administrative=False):
 
 
 def validate_data(data, complete=False, administrative=False, participant_data=None):
+    simplified = not administrative and data.get("registro.formato") == SIMPLIFIED_FORMAT
     allowed = dict(fields(participant_data if participant_data is not None else data, administrative))
     if any(key not in allowed for key in data):
         invalid("El formato contiene campos no reconocidos.")
@@ -63,14 +74,22 @@ def validate_data(data, complete=False, administrative=False, participant_data=N
             valid_text(value)
         except ValueError:
             invalid(f"Caracteres no válidos: {field['label']}.")
-        if len(value) > (5000 if field["type"] == "textarea" else 300):
+        if len(value) > field.get("maxLength", 5000 if field["type"] == "textarea" else 300):
             invalid(f"Texto demasiado largo: {field['label']}.")
-        if complete and field.get("required") and not value:
+        is_simplified_field = key == "registro.formato" or key in SIMPLIFIED_FIELDS
+        if complete and field.get("required") and not value and (simplified == is_simplified_field):
             invalid(f"Completa: {field['label']}.")
         if value:
             kind = field["type"]
             if kind == "select" and value not in field["options"]:
                 invalid(f"Selecciona una opción válida: {field['label']}.")
+            if kind == "checkboxes":
+                try:
+                    choices = json.loads(value)
+                except (TypeError, json.JSONDecodeError):
+                    invalid(f"Selecciona opciones válidas: {field['label']}.")
+                if not isinstance(choices, list) or any(choice not in field["options"] for choice in choices) or len(choices) != len(set(choices)):
+                    invalid(f"Selecciona opciones válidas: {field['label']}.")
             if kind == "email" and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value):
                 invalid(f"Correo no válido: {field['label']}.")
             if kind in ("date", "time"):
@@ -99,12 +118,23 @@ def validate_data(data, complete=False, administrative=False, participant_data=N
                 invalid("La especialidad admite hasta 160 caracteres.")
             if kind == "tel" and not re.fullmatch(r"[0-9+ ()-]{10,20}", value):
                 prefix = key.split(".")[0]
-                owner = "Solicitante principal" if prefix == "principal" else f"Socio {prefix.removeprefix('socio_')}" if prefix.startswith("socio_") else next(section["title"] for section in SPEC["sections"] if section["id"] == prefix)
+                owner = ("Solicitante principal" if prefix == "principal" else
+                         f"Socio {prefix.removeprefix('socio_')}" if prefix.startswith("socio_") else
+                         next((section["title"] for section in SPEC["sections"] if section["id"] == prefix), "Datos del participante"))
                 invalid(f"{owner} — {field['label']}: usa entre 10 y 20 caracteres: números, espacios, +, paréntesis o guiones. Ejemplo: 8441234567. Si no tienes este teléfono, deja el campo vacío.")
             if key.endswith(".cp") and not re.fullmatch(r"\d{5}", value):
                 invalid("El código postal debe contener cinco dígitos.")
         clean[key] = value
-    if complete and not administrative:
+    if complete and not administrative and simplified:
+        team = clean.get("participante.equipo", "")
+        members = clean.get("participante.integrantes", "")
+        if team == "Sí" and (not members or Decimal(members) < 1):
+            invalid("Indica el número de integrantes que participan en tu equipo.")
+        if team == "No" and members:
+            invalid("Deja vacío el número de integrantes si participas sin equipo.")
+        if clean.get("proyecto.giro") == "Otro" and clean.get("proyecto.giro_otro"):
+            clean["proyecto.giro_otro"] = clean["proyecto.giro_otro"].strip()
+    elif complete and not administrative:
         for col in CATEGORIES:
             if Decimal(clean[f"empleos.total.{col}"]) != Decimal(clean[f"empleos.actuales.{col}"]) + Decimal(clean[f"empleos.generar.{col}"]):
                 invalid("El total de puestos debe corresponder a actuales más puestos por generar.")
@@ -116,10 +146,14 @@ def validate_data(data, complete=False, administrative=False, participant_data=N
                 invalid("Especifica la capacidad diferente del solicitante correspondiente.")
         if len(participants(clean)) > 1 and clean.get("descripcion.motivacion_socio") not in ("Necesidad", "Oportunidad", "Ambas"):
             invalid("Completa la motivación del socio.")
-    return {key: clean[key] for key in data} if administrative else clean
+    return {key: clean[key] for key in data} if administrative or simplified else clean
 
 
 def merge_files(data, existing, changes, complete=False):
+    if data.get("registro.formato") == SIMPLIFIED_FORMAT:
+        if changes:
+            invalid("El registro simplificado no admite anexos.")
+        return dict(existing)
     allowed = {f"{person}.{doc['key']}" for person in participants(data) for doc in SPEC["documents"]}
     result = {key: value for key, value in existing.items() if key in allowed}
     for key, item in changes.items():

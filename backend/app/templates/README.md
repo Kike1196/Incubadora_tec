@@ -1,4 +1,12 @@
-# Plantilla de registro institucional
+# Plantillas de registro
+
+`registro-simplificado.docx` es la plantilla elegida para los registros nuevos.
+Su contenido corresponde al registro simplificado de participante, proyecto y
+necesidades de apoyo. El generador modifica su `word/document.xml` para insertar
+las respuestas, y conserva los demás elementos de la plantilla.
+
+`registro-original.docx` se conserva para exportar y revisar los registros
+históricos creados con el formato DGEST-MIdE-CI-F-01.
 
 `registro-original.docx` es la copia convertida con Microsoft Word del archivo
 original `Formato_20de_20_Registro_c44747f4b0.doc`, código DGEST-MIdE-CI-F-01.

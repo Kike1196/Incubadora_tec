@@ -1,4 +1,8 @@
-# System Architecture — IncubadoraEnLinea
+# Legacy Architecture Snapshot — IncubadoraEnLinea
+
+> Historical notes for the original Node.js/MySQL implementation. The current
+> application is React/Vite, FastAPI and PostgreSQL; see the root README and
+> `docs/uso-local.md` for the maintained setup.
 
 ## Purpose
 
@@ -337,7 +341,7 @@ The persistence layer is modeled in `backend/database/schema.sql` targeting MySQ
    - Anyone on the network can invoke endpoints to delete projects (`DELETE /api/eliminarProyecto/:id`), delete users (`DELETE /api/usuarios/:id`), or elevate roles (`POST /api/roles`).
    - `JWT_SECRET` exists as dead configuration.
 3. **Database Secrets in Version Control**:
-   - Production database credentials were documented in configuration files (as detailed in `GUIA_DESPLIEGUE_Y_MEJORAS.md`).
+   - Production database credentials must be kept in secret-managed environment variables, never in tracked files.
 4. **Stored Cross-Site Scripting (XSS)**:
    - Text fields (`descripcion`, `notas`, `hitos`) are stored without server-side HTML sanitization and rendered on the frontend using DOM `innerHTML`, allowing persistent XSS.
 
@@ -345,7 +349,6 @@ The persistence layer is modeled in `backend/database/schema.sql` targeting MySQ
 5. **Database BLOB Storage for Files**:
    - Uploaded documents (`formato_registro`) are saved as `LONGBLOB` in MySQL.
    - Handled via Base64 in JSON (`express.json({ limit: "50mb" })`), causing large memory overhead in Node.js buffer conversions and rapid database bloat.
-   - Should be moved to dedicated object storage (e.g., Azure Blob Storage, AWS S3) with only URLs saved in the database.
 6. **Unbounded Queries (Lack of Pagination)**:
    - Endpoints like `obtenerProyectos`, `obtenerEventos`, `obtenerUsuarios`, and `obtenerTodasTutorias` execute unpaginated `SELECT *` queries. As rows increase, response sizes and latency will degrade significantly.
 

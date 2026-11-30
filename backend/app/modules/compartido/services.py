@@ -55,6 +55,7 @@ ROLES = [
     {"id": "admin", "nombre": "Coordinador", "descripcion": "Gestiona la comunidad y revisa proyectos", "permisos": "Gestión de la incubadora"},
     {"id": "estudiante", "nombre": "Emprendedor", "descripcion": "Gestiona sus proyectos y participa en actividades", "permisos": "Proyectos propios e integrantes"},
     {"id": "externo", "nombre": "Externo", "descripcion": "Participa en eventos y solicita ingreso", "permisos": "Eventos y solicitud propia"},
+    {"id": "docente", "nombre": "Docente", "descripcion": "Asesora equipos InnovaTec vinculados a su cuenta", "permisos": "Consulta de información InnovaTec y equipos asignados"},
 ]
 
 
@@ -64,7 +65,7 @@ def today():
 
 
 def has_started(day, hour):
-    """All portal schedules use the institution's time zone, including AWS."""
+    """All portal schedules use the institution's time zone."""
     return datetime.combine(day, hour, ZoneInfo("America/Mexico_City")) <= datetime.now(ZoneInfo("America/Mexico_City"))
 
 
@@ -95,6 +96,10 @@ def record(db, model, key, lock=False):
 
 def project_access(db, user, key, owner_only=False):
     project = record(db, Proyecto, key, lock=True)
+    if admin(user):
+        from app.access import has_project_access
+        if not has_project_access(db, user, key):
+            fail("No tienes acceso a este departamento.", 403)
     member = db.get(IntegranteProyecto, (key, user.id))
     if not admin(user) and (user.rol != RolUsuario.estudiante or (project.usuario_id != user.id and (owner_only or not member))):
         fail("No tienes acceso a este proyecto.", 403)
@@ -117,7 +122,7 @@ def encode(value):
 
 def serialized(row):
     return {c.name: encode(getattr(row, c.name)) for c in row.__table__.columns
-            if c.name not in ("password_hash", "contenido", "auth_version")}
+            if c.name not in ("password_hash", "contenido", "comprobante_contenido", "auth_version")}
 
 
 
@@ -159,7 +164,7 @@ def save_file(db, project, user, file):
 
 def completed_registration(db, owner, key):
     if key is None:
-        fail("Primero completa y guarda el formato de registro DGEST-MIdE-CI-F-01.", 422)
+        fail("Primero completa y guarda el registro de proyecto.", 422)
     registration = record(db, RegistroInicial, key, lock=True)
     if registration.user != owner:
         fail("El registro pertenece a otro solicitante.", 403)
@@ -173,10 +178,11 @@ def completed_registration(db, owner, key):
 
 def registration_summary(registration):
     data = registration.datos
-    return dict(nombre=data["empresa.nombre"], descripcion=data["descripcion.problema"][:3000],
-        producto_servicio=data["descripcion.producto"][:3000],
-        especialidad=data.get("principal.especialidad", "")[:160],
-        telefono=data.get("principal.telefono_celular", ""))
+    return dict(nombre=data.get("proyecto.nombre") or data.get("empresa.nombre", ""),
+        descripcion=(data.get("proyecto.problema") or data.get("descripcion.problema", ""))[:3000],
+        producto_servicio=(data.get("proyecto.producto") or data.get("descripcion.producto", ""))[:3000],
+        especialidad=(data.get("participante.carrera") or data.get("principal.especialidad", ""))[:160],
+        telefono=data.get("participante.telefono") or data.get("principal.telefono_celular", ""))
 
 
 

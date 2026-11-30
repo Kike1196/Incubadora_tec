@@ -7,6 +7,7 @@ import './shared/design/brand.css'
 import './shared/design/navigation.css'
 import './shared/design/layout.css'
 import './shared/design/public.css'
+import './shared/design/design-refresh.css'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

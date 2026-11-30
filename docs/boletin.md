@@ -1,9 +1,7 @@
 # Boletín público
 
-Publicado y verificado en AWS el 6 de octubre de 2026. La migración
-`295fe31b7422` está aplicada en RDS y el servicio utiliza la imagen
-`release-20261006-2323f2b`. La verificación HTTPS confirmó permisos,
-borradores ocultos, programación, caducidad, agenda pública y galerías.
+El boletín y sus galerías usan las tablas de PostgreSQL definidas por las
+migraciones `184ed20a6311` y `295fe31b7422`.
 
 La portada da prioridad al boletín de noticias, convocatorias, avisos y próximos eventos. No enlaza a demostraciones y las rutas de vista previa no están habilitadas en la aplicación pública; únicamente se habilitan expresamente en las comprobaciones de interfaces.
 
@@ -43,17 +41,13 @@ limita sus dimensiones a 3200 píxeles conservando las proporciones.
 La portada y el catálogo de eventos muestran las galerías con un visor
 para ver los flyers completos. Los archivos PDF no forman parte de esta galería.
 
-AWS usa el bucket S3 privado y cifrado existente; los archivos se sirven por
-la API. Un borrador, una noticia vencida o un evento no vigente no expone
-imágenes en la ruta pública. Coordinación puede consultar sus borradores
-autenticándose; el portal autenticado conserva las imágenes de eventos.
-La eliminación retira el registro y solicita borrado lógico en S3; el
-versionado del bucket conserva versiones anteriores según su configuración.
-Cada imagen añade almacenamiento y peticiones S3 al uso existente, sin crear
-otro servicio. En desarrollo local los archivos se guardan en PostgreSQL.
+Los archivos se guardan en PostgreSQL y se sirven por la API. Un borrador,
+una noticia vencida o un evento no vigente no expone imágenes en la ruta
+pública. Coordinación puede consultar sus borradores autenticándose; el portal
+autenticado conserva las imágenes de eventos.
 
 La migración `295fe31b7422` crea la tabla de galerías y depende de
-`184ed20a6311`; aplicarla antes de publicar el frontend actualizado.
+`184ed20a6311`; aplícala antes de actualizar la aplicación.
 
 ## Contenido inicial del boletín
 

@@ -25,7 +25,7 @@ export default function Landing() {
     <nav className="editorial-sections landing-container" aria-label="En esta página"><a href="#actualidad">Newsletter</a><a href="#mision-vision">Misión y visión</a><a href="#contacto-vinculacion">Contacto</a><a href="#ubicaciones">Ubicación</a></nav>
     <section className="editorial-hero">
       <div className="editorial-hero-copy"><p className="editorial-context">Emprendimiento e innovación en el ITS</p><h1>Aquí empieza<br />tu próxima idea.</h1><p className="editorial-lead">Una red de programas para orientar tu proyecto, conectar con otras personas y acompañar su desarrollo.</p><div className="landing-actions"><Link className="button" to="/incubadora/registro">Registrar mi proyecto</Link><a href="#servicios">Explorar los programas</a></div></div>
-      <div className="editorial-poster"><BrandImage priority maxWidth={260} sizes="(min-width: 768px) 250px, 46vw" /><p>Enlaces Institucionales ITS<br /><span>Conectando ideas, generando oportunidades.</span></p></div>
+      <div className="editorial-poster"><BrandImage priority maxWidth={620} sizes="(min-width: 768px) 620px, 46vw" /><p>Enlaces Institucionales ITS<br /><span>Conectando ideas, generando oportunidades.</span></p></div>
     </section>
     <section className="pillars landing-container" aria-label="Pilares institucionales">{pillars.map(([icon, title, to]) => <Link key={to} to={to}><Icon name={icon} /><span>{title}</span></Link>)}</section>
     <section id="servicios" className="programs landing-container"><p className="landing-eyebrow">Nuestros programas</p><h2>Elige el camino<br />de tu proyecto.</h2><div className="program-grid">

@@ -46,8 +46,9 @@ class EquipoInnovaTec(Identified, Base):
 
 class IntegranteInnovaTec(Identified, Base):
     __tablename__ = "integrantes_innovatec"
-    __table_args__ = (UniqueConstraint("equipo_id", "correo", name="uq_innova_integrante_correo"), CheckConstraint("tipo IN ('participante','asesor')", name="ck_innova_integrante_tipo"), CheckConstraint("semestre IS NULL OR semestre BETWEEN 1 AND 20", name="ck_innova_integrante_semestre"), CheckConstraint("diploma_estado IN ('pendiente','generado','entregado')", name="ck_innova_diploma_estado"), CheckConstraint("(diploma_estado = 'entregado') = (diploma_fecha IS NOT NULL)", name="ck_innova_diploma_fecha"))
+    __table_args__ = (UniqueConstraint("equipo_id", "correo", name="uq_innova_integrante_correo"), Index("uq_innova_team_docente", "equipo_id", "usuario_id", unique=True, postgresql_where=text("usuario_id IS NOT NULL")), CheckConstraint("tipo IN ('participante','asesor')", name="ck_innova_integrante_tipo"), CheckConstraint("semestre IS NULL OR semestre BETWEEN 1 AND 20", name="ck_innova_integrante_semestre"), CheckConstraint("diploma_estado IN ('pendiente','generado','entregado')", name="ck_innova_diploma_estado"), CheckConstraint("(diploma_estado = 'entregado') = (diploma_fecha IS NOT NULL)", name="ck_innova_diploma_fecha"), CheckConstraint("usuario_id IS NULL OR tipo = 'asesor'", name="ck_innova_usuario_es_asesor"))
     equipo_id = Column(UUID(as_uuid=True), ForeignKey("equipos_innovatec.id", ondelete="CASCADE"), nullable=False, index=True)
+    usuario_id = Column(UUID(as_uuid=True), ForeignKey("usuarios.id", ondelete="RESTRICT"), nullable=True, index=True)
     nombre = Column(String(160), nullable=False)
     correo = Column(String(254), nullable=False)
     carrera = Column(String(160), nullable=False, default="", server_default="")
@@ -72,6 +73,18 @@ class DocumentoInnovaTec(Identified, Base):
     comentarios = Column(String(3000), nullable=False, default="", server_default="")
     creado_en = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     vigente = Column(Boolean, nullable=False, default=True, server_default="true")
+
+
+class PlantillaDiploma(Identified, Base):
+    __tablename__ = "plantillas_diploma"
+    __table_args__ = (CheckConstraint("alcance IN ('global','anio','evento')", name="ck_diploma_plantilla_alcance"),)
+    nombre = Column(String(160), nullable=False)
+    alcance = Column(String(20), nullable=False, default="global", server_default="global")
+    anio = Column(Integer, nullable=True)
+    equipo_id = Column(UUID(as_uuid=True), ForeignKey("equipos_innovatec.id", ondelete="CASCADE"), nullable=True, index=True)
+    configuracion = Column(JSON, nullable=False, default=dict)
+    creado_en = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    actualizado_en = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
 class PlaticaInnovaTec(Identified, Base):

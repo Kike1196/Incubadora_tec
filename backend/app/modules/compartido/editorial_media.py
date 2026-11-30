@@ -1,26 +1,24 @@
 from datetime import datetime
 from io import BytesIO
-import logging
 import warnings
 from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, Response
 from PIL import Image, ImageOps, UnidentifiedImageError
-from botocore.exceptions import BotoCoreError, ClientError
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Publication, Evento, EditorialImage, RolUsuario
 from app.auth.security import require_role, get_current_user
-from app.document_storage import store_bytes, read_bytes, s3_client
+from app.access import has_department_access
+from app.document_storage import store_bytes, read_bytes
 from app.schemas.validation import valid_text
 
 router = APIRouter(tags=['imagenes'])
 admin = Depends(require_role(RolUsuario.admin))
 Kind = Literal['publication', 'event']
 LIMIT = 8 * 1024 * 1024
-logger = logging.getLogger(__name__)
 
 
 def metadata(image):
@@ -48,6 +46,11 @@ def parent(db, kind, key, lock=False):
     return item
 
 
+def assert_parent_access(db, user, item):
+    if user.rol == RolUsuario.admin and isinstance(item, Evento) and not has_department_access(db, user, item.departamento):
+        raise HTTPException(403, 'No tienes acceso a este departamento.')
+
+
 def visible(item):
     now = datetime.now(ZoneInfo('America/Mexico_City'))
     if isinstance(item, Publication):
@@ -73,13 +76,13 @@ def normalize(content):
 
 
 @router.get('/admin/media/{kind}/{key}', dependencies=[admin])
-def list_images(kind: Kind, key: UUID, db: Session = Depends(get_db)):
-    parent(db, kind, key)
+def list_images(kind: Kind, key: UUID, db: Session = Depends(get_db), user=Depends(get_current_user)):
+    assert_parent_access(db, user, parent(db, kind, key))
     return galleries(db, kind, [key]).get(str(key), [])
 
 
 @router.post('/admin/media/{kind}/{key}', status_code=201, dependencies=[admin])
-def upload(kind: Kind, key: UUID, file: UploadFile = File(...), alt: str = Form(..., min_length=1, max_length=300), db: Session = Depends(get_db)):
+def upload(kind: Kind, key: UUID, file: UploadFile = File(...), alt: str = Form(..., min_length=1, max_length=300), db: Session = Depends(get_db), user=Depends(get_current_user)):
     description = alt.strip()
     try:
         valid_text(description)
@@ -94,7 +97,7 @@ def upload(kind: Kind, key: UUID, file: UploadFile = File(...), alt: str = Form(
     if not content or len(content) > LIMIT:
         raise HTTPException(422, 'La imagen debe pesar como máximo 8 MB.')
     content = normalize(content)
-    parent(db, kind, key, lock=True)
+    assert_parent_access(db, user, parent(db, kind, key, lock=True))
     column = EditorialImage.publicacion_id if kind == 'publication' else EditorialImage.evento_id
     if db.scalar(select(func.count()).select_from(EditorialImage).where(column == key)) >= 5:
         raise HTTPException(409, 'Puedes agregar hasta cinco imágenes. Retira una antes de continuar.')
@@ -131,18 +134,18 @@ def protected_image(key: UUID, db: Session = Depends(get_db), user=Depends(get_c
     item = image_record(db, key)
     if item.publicacion_id and user.rol != RolUsuario.admin and not visible(parent(db, 'publication', item.publicacion_id)):
         raise HTTPException(403, 'No tienes acceso a esta imagen.')
+    if item.evento_id:
+        owner = parent(db, 'event', item.evento_id)
+        if user.rol == RolUsuario.admin:
+            assert_parent_access(db, user, owner)
     return response(item)
 
 
 @router.delete('/admin/media/{key}', dependencies=[admin])
-def remove(key: UUID, db: Session = Depends(get_db)):
+def remove(key: UUID, db: Session = Depends(get_db), user=Depends(get_current_user)):
     item = image_record(db, key)
-    bucket, storage_key = item.bucket, item.clave_archivo
+    if item.evento_id:
+        assert_parent_access(db, user, parent(db, 'event', item.evento_id))
     db.delete(item)
     db.commit()
-    if bucket != 'postgres-local':
-        try:
-            s3_client().delete_object(Bucket=bucket, Key=storage_key)
-        except (BotoCoreError, ClientError):
-            logger.error('Could not remove retired editorial object: bucket=%s key=%s', bucket, storage_key)
     return {'removed': True}

@@ -9,14 +9,16 @@ from sqlalchemy import select, func, or_
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.auth.security import get_current_user
-from app.models import Usuario, RolUsuario, Proyecto, HistorialEstatus, RegistroInicial, EquipoInnovaTec, Avance, Tarea, Documento, ConfiguracionIncubadora, ServicioCatalogo, HitoCatalogo, DiagnosticoIncubadora, ExpedienteIncubadora, AtencionIncubadora, ProyectoHito, CanalizacionIncubadora
-from app.schemas.incubadora import ConfiguracionInput, ServicioInput, HitoInput, DiagnosticoInput, RegistroProyectoInput, AtencionInput, EstadoInput, AsignacionInput, CumplimientoInput, CanalizacionInput
+from app.access import require_department
+from app.models import Usuario, RolUsuario, Proyecto, HistorialEstatus, RegistroInicial, EquipoInnovaTec, Avance, Tarea, Documento, ConfiguracionIncubadora, ServicioCatalogo, HitoCatalogo, DiagnosticoIncubadora, BorradorRegistroIncubadora, ExpedienteIncubadora, AtencionIncubadora, ProyectoHito, CanalizacionIncubadora
+from app.schemas.incubadora import ConfiguracionInput, ServicioInput, HitoInput, DiagnosticoInput, RegistroProyectoInput, RegistroProyectoDraftInput, AtencionInput, EstadoInput, AsignacionInput, CumplimientoInput, CanalizacionInput
 from app.modules.compartido.services import admin, require_admin, fail, record, serialized, project_access, today
 from app.modules.innovacion.services import audit, check_version
 from app.modules.incubadora.services import next_review, inactive, expediente, diagnostic_for, evidence, responsible, diagnostic_view, last_movement, STATES
 from app.modules.incubadora.registration_pdf import build_diagnostic_pdf
 
-router = APIRouter(prefix='/portal/incubadora', tags=['Incubadora institucional'])
+router = APIRouter(prefix='/portal/incubadora', tags=['Incubadora institucional'],
+                    dependencies=[Depends(require_department('incubadora'))])
 public = APIRouter(prefix='/public/incubadora', tags=['Incubadora pública'])
 
 
@@ -187,6 +189,8 @@ def register_project(key: UUID, payload: RegistroProyectoInput, db: Session = De
     body = payload.model_dump(exclude={'nombre', 'producto_servicio'})
     body['proyecto_id'] = key
     data = DiagnosticoInput.model_validate(body)
+    if payload.confirmacion_nombre.strip().casefold() != user.nombre.strip().casefold():
+        fail('El nombre de confirmación debe coincidir con el titular de la cuenta.', 422)
     if project:
         if project.usuario_id != user.id:
             fail('No tienes acceso a este registro.', 403)
@@ -199,7 +203,39 @@ def register_project(key: UUID, payload: RegistroProyectoInput, db: Session = De
     db.add(project)
     db.flush()
     db.add(HistorialEstatus(proyecto_id=key, cambiado_por_id=user.id, estatus_nuevo='En revisión', comentario='Registro y diagnóstico inicial de Enlaces Institucionales ITS'))
-    return save_diagnostic(diagnosis_id, data, db, user)
+    result = save_diagnostic(diagnosis_id, data, db, user)
+    draft = db.scalar(select(BorradorRegistroIncubadora).where(BorradorRegistroIncubadora.usuario_id == user.id))
+    if draft:
+        db.delete(draft)
+        db.commit()
+    return result
+
+
+@router.get('/registro/borrador')
+def get_registration_draft(db: Session = Depends(get_db), user: Usuario = Depends(get_current_user)):
+    if user.rol != RolUsuario.estudiante:
+        fail('El registro simplificado requiere una cuenta de emprendedor.', 403)
+    draft = db.scalar(select(BorradorRegistroIncubadora).where(BorradorRegistroIncubadora.usuario_id == user.id))
+    return serialized(draft) if draft else None
+
+
+@router.put('/registro/borrador')
+def save_registration_draft(payload: RegistroProyectoDraftInput, db: Session = Depends(get_db), user: Usuario = Depends(get_current_user)):
+    if user.rol != RolUsuario.estudiante:
+        fail('El registro simplificado requiere una cuenta de emprendedor.', 403)
+    record(db, Usuario, user.id, lock=True)
+    draft = db.scalar(select(BorradorRegistroIncubadora).where(BorradorRegistroIncubadora.usuario_id == user.id).with_for_update())
+    if draft:
+        check_version(draft, payload.version)
+        draft.datos, draft.paso = payload.datos, payload.paso
+        draft.version += 1
+    elif payload.version:
+        fail('El borrador cambió o ya no existe. Recarga la página.', 409)
+    else:
+        draft = BorradorRegistroIncubadora(usuario_id=user.id, datos=payload.datos, paso=payload.paso, version=1)
+        db.add(draft)
+    db.commit()
+    return serialized(draft)
 
 
 @router.get('/registros/{key}/diagnostico')
@@ -217,7 +253,11 @@ def diagnostic_pdf(key: UUID, db: Session = Depends(get_db), user: Usuario = Dep
     if not admin(user) and row.usuario_id != user.id:
         fail('No tienes acceso al diagnóstico.', 403)
     owner = record(db, Usuario, row.usuario_id)
-    name = record(db, Proyecto, row.proyecto_id).nombre if row.proyecto_id else record(db, RegistroInicial, row.registro_id).datos.get('empresa.nombre', 'Registro de ingreso')
+    if row.proyecto_id:
+        name = record(db, Proyecto, row.proyecto_id).nombre
+    else:
+        registration = record(db, RegistroInicial, row.registro_id)
+        name = registration.datos.get('proyecto.nombre') or registration.datos.get('empresa.nombre', 'Registro de ingreso')
     return Response(build_diagnostic_pdf(row, owner, name), media_type='application/pdf', headers={'Content-Disposition': 'attachment; filename="registro-diagnostico.pdf"', 'Cache-Control': 'no-store'})
 
 

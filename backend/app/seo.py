@@ -54,7 +54,7 @@ def render_index(index, path, origin=""):
 
 def known_route(path):
     aliases = ('/incubadora/proyectos', '/incubadora/seguimientos', '/incubadora/inactivos', '/incubadora/indicadores', '/innovatec/equipos', '/innovatec/diplomas', '/innovatec/seguimiento')
-    return any(path == route or path.startswith(route + '/') for route in aliases) or path in pages() or path in ('/coordinador', '/emprendedor', '/externo', '/innovatecnm', '/vista-previa', '/login', '/registro', '/403', '/incubadora/registro', '/innovatec/inscripcion') or any(path.startswith(prefix) for prefix in ('/coordinador/', '/emprendedor/', '/externo/', '/innovatecnm/', '/vista-previa/', '/asesor/')) or bool(re.fullmatch(r'/(eventos|encuestas)/[0-9a-fA-F-]{36}', path)) or path.startswith('/incubadora/catalogo/')
+    return any(path == route or path.startswith(route + '/') for route in aliases) or path in pages() or path in ('/coordinador', '/emprendedor', '/externo', '/docente', '/innovatecnm', '/vista-previa', '/login', '/registro', '/403', '/incubadora/registro', '/innovatec/inscripcion') or any(path.startswith(prefix) for prefix in ('/coordinador/', '/emprendedor/', '/externo/', '/docente/', '/innovatecnm/', '/vista-previa/', '/asesor/')) or bool(re.fullmatch(r'/(eventos|encuestas)/[0-9a-fA-F-]{36}', path)) or path.startswith('/incubadora/catalogo/')
 
 
 def sitemap(origin):

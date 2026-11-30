@@ -11,3 +11,21 @@
 .innovatec-workspace .row > .field { flex: 1 1 160px; min-inline-size: 0; max-inline-size: 100%; }
 .innovatec-workspace select { max-inline-size: 100%; }
 .innovatec-workspace .panel { min-inline-size: 0; overflow-wrap: anywhere; }
+.diploma-editor-layout { display:grid; grid-template-columns:minmax(280px,360px) minmax(420px,1fr); gap:24px; align-items:start; }
+.diploma-toolbox { min-width:0; position:sticky; top:112px; }
+.diploma-tools { display:flex; gap:8px; margin:4px 0 16px; }
+.diploma-properties { padding:16px; margin:14px 0; border:1px solid var(--color-border); border-radius:8px; background:var(--color-paper); }
+.diploma-properties h3 { font-size:15px; margin-bottom:12px; }
+.diploma-workspace { min-width:420px; display:flex; justify-content:center; padding:24px; overflow:auto; border:1px solid var(--color-border); border-radius:10px; background:#e9e6e2; }
+.diploma-canvas { position:relative; width:420px; height:594px; flex:none; border:2px solid var(--color-primary); outline:16px solid var(--color-surface); background:var(--color-surface); box-shadow:0 16px 40px rgb(43 43 46 / 16%); overflow:hidden; }
+.diploma-canvas::before { content:""; position:absolute; inset:8px; border:1px solid #b9aeb3; pointer-events:none; }
+.diploma-element { position:absolute; display:flex; align-items:center; white-space:pre-wrap; line-height:1.25; padding:2px; cursor:move; overflow:hidden; touch-action:none; user-select:none; }
+.diploma-element.selected { outline:2px solid var(--color-focus); outline-offset:2px; background:rgb(23 94 154 / 4%); }
+.diploma-element img { width:100%; height:100%; object-fit:contain; pointer-events:none; }
+.diploma-element span { width:100%; text-align:center; color:var(--color-muted); border:1px dashed var(--color-border); padding:8px 4px; font-size:11px; }
+.certificate-canvas.horizontal { width:594px; height:420px; }
+.certificate-canvas.vertical { width:420px; height:594px; }
+.certificate-reference-image,.certificate-reference-pdf { position:absolute; inset:0; width:100%; height:100%; border:0; object-fit:fill; pointer-events:none; z-index:0; }
+.certificate-canvas .diploma-element { z-index:1; }
+.certificate-editor .diploma-workspace { min-width:420px; }
+@media(max-width:1000px){ .diploma-editor-layout{grid-template-columns:1fr;} .diploma-toolbox{position:static;} .diploma-workspace{min-width:0;} }

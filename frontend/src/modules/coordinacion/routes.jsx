@@ -11,6 +11,7 @@ const Projects = lazyPage(() => import('../../shared/projects/Projects'), 'Proje
 const ProjectDetail = lazyPage(() => import('../../shared/projects/Projects'), 'ProjectDetail');
 const Application = lazyPage(() => import('../../shared/applications/Application'), 'Application');
 const Tutoring = lazyPage(() => import('../../shared/tutoring/Tutoring'), 'Tutoring');
+const Certificates = lazyPage(() => import('./Certificates.jsx'));
 
 export const coordinationRoutes = [
   ['publicaciones', <Publications />],
@@ -21,6 +22,7 @@ export const coordinationRoutes = [
   ['eventos/:id/editar', <EventForm />],
   ['eventos/inscripciones', <EventManagement initialTab="inscripciones" />],
   ['eventos/tipos', <EventManagement initialTab="tipos" />],
+  ['certificados', <Certificates />],
   ['inscripciones', <EventManagement initialTab="inscripciones" />],
   ['seguimiento', <Projects />],
   ['seguimiento/:id', <ProjectDetail />],

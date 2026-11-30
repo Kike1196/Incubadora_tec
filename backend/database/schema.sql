@@ -103,7 +103,7 @@ CREATE TABLE IF NOT EXISTS proyecto (
   nombre_proyecto   VARCHAR(150) NOT NULL,
   descripcion       TEXT NULL,
   -- Archivo de registro (PDF/DOC/DOCX) guardado como binario.
-  -- Ver recomendación de moverlo a almacenamiento de archivos (Azure Blob / S3).
+  -- Los archivos se guardan en la base de datos local.
   formato_registro  LONGBLOB NULL,
   fecha_inicio      DATE NOT NULL,
   estatus           VARCHAR(30) NOT NULL DEFAULT 'Pendiente',

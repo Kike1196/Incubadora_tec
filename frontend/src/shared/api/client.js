@@ -2,7 +2,7 @@ import axios from "axios";
 
 const api = axios.create({
   // Usa la variable de entorno que definiste para tu backend
-  baseURL: import.meta.env.VITE_API_URL || "http://localhost:8000",
+  baseURL: import.meta.env.VITE_API_URL || "http://127.0.0.1:8000",
   timeout: 30000,
 });
 

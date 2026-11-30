@@ -19,13 +19,15 @@ services:
       build: ./backend
       command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"]
       ports:
-        - "8000:8000"
+      - "127.0.0.1:8000:8000"
       environment:
         - DATABASE_URL=postgresql://incubadora_user:super_password@db:5432/incubadora_db
         - JWT_SECRET=clave_super_secreta_incubadora # <-- ESTO SALVA EL DÍA
         - DEMO_PAYMENTS_ENABLED=true
+        - CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
       volumes:
         - ./backend:/app:z
+        - ./frontend/public:/frontend/public:ro
       depends_on:
         db:
           condition: service_healthy
@@ -34,7 +36,9 @@ services:
   frontend:
     build: ./frontend
     ports:
-      - "5173:5173"
+      - "127.0.0.1:5173:5173"
+    environment:
+      - VITE_API_URL=http://127.0.0.1:8000
     volumes:
       # AQUI ESTA EL CAMBIO: agregamos :z al final
       - ./frontend:/app:z

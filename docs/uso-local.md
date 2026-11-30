@@ -20,12 +20,12 @@ La carga demo es opcional después de la primera vez y no sobrescribe registros.
 
 Las cuentas demo usan `DemoTec2026!`:
 
-| Correo | Uso |
-|---|---|
-| admin.demo@example.com | Coordinación |
-| ana.demo@example.com | Emprendedora con proyectos |
-| sofia.demo@example.com | Emprendedora para crear un proyecto desde cero |
-| externo.demo@example.com | Solicitud de ingreso y eventos |
+| Correo                   | Uso                                            |
+| ------------------------ | ---------------------------------------------- |
+| admin.demo@example.com   | Coordinación                                   |
+| ana.demo@example.com     | Emprendedora con proyectos                     |
+| sofia.demo@example.com   | Emprendedora para crear un proyecto desde cero |
+| externo.demo@example.com | Solicitud de ingreso y eventos                 |
 
 ## Recorrido de prueba
 
@@ -70,7 +70,6 @@ un proveedor de pagos. Los comprobantes de prueba no tienen validez fiscal.
 Los archivos reales se guardan en PostgreSQL y se descargan mediante la API con
 autorización por proyecto. Los metadatos antiguos de documentos demo sin archivo
 se conservan, pero no ofrecen una descarga inexistente. No hace falta configurar
-S3 para usar la aplicación local.
 
 Los roles disponibles son los tres implementados; se asignan desde **Usuarios**.
 El registro público solo crea emprendedores y externos. Crear coordinadores
@@ -103,7 +102,7 @@ El borrador persiste aunque se cierre la sesión. Para externos, el segundo paso
 es Enviar solicitud de proyecto y se conserva la aprobación de coordinación.
 
 El número de solicitantes agrega las fichas y anexos de los socios. Los campos
-marcados con * son obligatorios; los datos que pueden no aplicar permanecen
+marcados con \* son obligatorios; los datos que pueden no aplicar permanecen
 opcionales. Enviar a revisión requiere los siete anexos de cada solicitante; el octavo
 requisito, el formulario, es el propio registro digital. PDF, PNG o JPG, máximo
 2 MB por archivo y 20 MB en conjunto. La firma se captura como nombre completo,

@@ -1,5 +1,4 @@
 from pydantic_settings import BaseSettings
-from typing import Literal
 
 
 class Settings(BaseSettings):
@@ -16,23 +15,19 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_expiration_minutes: int = 30
 
-    # AWS / S3
-    aws_access_key_id: str = ""
-    aws_secret_access_key: str = ""
-    aws_s3_bucket: str = ""
-    aws_region: str = "us-east-1"
-    aws_session_token: str = ""
-    document_storage: Literal["local", "s3"] = "local"
-
     # Pagos
     stripe_secret_key: str = ""
     demo_payments_enabled: bool = False
+    payment_account_number: str = ""
+    payment_account_holder: str = ""
+    payment_bank_name: str = ""
 
     # CORS - dominios permitidos, separados por coma
-    cors_origins: str = "http://localhost:5173"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     class Config:
         env_file = ".env"
+        extra = "ignore"
 
 
 settings = Settings()

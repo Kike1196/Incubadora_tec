@@ -16,7 +16,6 @@ class UsuarioCreate(RequestInput):
     def check_password(cls, value):
         return password_value(value)
 
-
 class UsuarioOut(BaseModel):
     id: uuid.UUID
     nombre: str

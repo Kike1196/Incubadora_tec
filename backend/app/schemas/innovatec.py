@@ -100,6 +100,10 @@ class EquipoEditInput(EquipoInput):
     version: StrictInt = Field(ge=1)
 
 
+class AsignacionDocenteInput(Input):
+    docente_id: UUID | None = None
+
+
 class CambioEstado(Input):
     estado: Literal["inscrito", "documentacion_recibida", "etapa_local", "acreditado", "etapa_regional", "etapa_nacional", "no_acreditado", "baja"]
     version: StrictInt = Field(ge=1)
@@ -158,3 +162,11 @@ class PlaticaInput(Input):
     publico: Literal["alumnos", "docentes"]
     contenido: Description
     sede: str = Field(default="", max_length=300)
+
+
+class DiplomaTemplateInput(Input):
+    nombre: Name
+    alcance: Literal["global", "anio", "evento"]
+    anio: StrictInt | None = Field(default=None, ge=2000, le=2100)
+    equipo_id: UUID | None = None
+    configuracion: dict = Field(default_factory=dict)

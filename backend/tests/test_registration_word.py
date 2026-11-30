@@ -6,7 +6,7 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 from app.initial_registration import fields, SPEC
-from app.modules.compartido.registration_word import build_registration_word, TEMPLATE, W
+from app.modules.compartido.registration_word import build_registration_word, TEMPLATE, SIMPLIFIED_TEMPLATE, W
 
 
 def sample_registration(count=2):
@@ -29,6 +29,48 @@ def sample_registration(count=2):
 
 
 class RegistrationWordTest(unittest.TestCase):
+    def test_simplified_form_exports_all_answers_on_its_supplied_template(self):
+        registration = SimpleNamespace(
+            datos={
+                "registro.formato": "simplificado-v1",
+                "identificacion.fecha": "2026-11-25",
+                "identificacion.folio": "000128",
+                "participante.nombre": "Ana & Jorge Pérez",
+                "participante.telefono": "8441234567",
+                "participante.correo": "ana@example.com",
+                "participante.institucion": "ITS",
+                "participante.carrera": "Sistemas",
+                "participante.perfil": "Estudiante",
+                "participante.equipo": "Sí",
+                "participante.integrantes": "3",
+                "participante.firma": "Ana Pérez",
+                "proyecto.nombre": "EcoPack",
+                "proyecto.giro": "Otro",
+                "proyecto.giro_otro": "Economía circular",
+                "proyecto.etapa": "Prototipo",
+                "proyecto.problema": "Respuesta al problema.",
+                "proyecto.producto": "Respuesta al producto.",
+                "proyecto.clientes": "Clientes locales.",
+                "proyecto.diferenciador": "Diseño retornable.",
+                "apoyos.seleccionados": '["Estudio de mercado", "Otro"]',
+                "apoyos.otro": "Acompañamiento legal",
+                "apoyos.objetivo": "Objetivo de prueba.",
+            },
+            administracion={},
+        )
+        output = build_registration_word(registration)
+        with ZipFile(BytesIO(output)) as result, ZipFile(SIMPLIFIED_TEMPLATE) as original:
+            self.assertIsNone(result.testzip())
+            self.assertEqual(result.namelist(), original.namelist())
+            root = ET.fromstring(result.read("word/document.xml"))
+            content = "".join(root.itertext())
+            for value in ("25/11/2026", "000128", "Ana & Jorge Pérez", "EcoPack", "Prototipo",
+                          "Respuesta al problema.", "Respuesta al producto.", "Clientes locales.",
+                          "Diseño retornable.", "Acompañamiento legal", "Objetivo de prueba.", "Ana Pérez"):
+                self.assertIn(value, content)
+            self.assertIn("☒ Estudio de mercado", content)
+            self.assertNotIn("________", content)
+
     def test_independent_reviews_match_all_six_original_tables(self):
         registration = sample_registration(2)
         for block in range(1, 7):
