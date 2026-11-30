@@ -1,6 +1,9 @@
 # Auditoría de formularios — Incubadora_tec
+
 Fecha: 13 de octubre de 2026. Base: `main` (`5c1243d`). Esta revisión corresponde a React/Vite, FastAPI/Pydantic 2, SQLAlchemy/Alembic y PostgreSQL; no al repositorio Express/MySQL revisado anteriormente.
+
 ## Formularios revisados
+
 | Formulario u operación | Interfaz | API y persistencia |
 | --- | --- | --- |
 | Registro de cuenta | `modules/autenticacion/Registro.jsx` | `/auth/registro`, `UsuarioCreate`, `usuarios` |
@@ -23,8 +26,11 @@ Fecha: 13 de octubre de 2026. Base: `main` (`5c1243d`). Esta revisión correspon
 | Publicaciones, vigencia y checkboxes | `modules/coordinacion/Publications.jsx` | `/admin/publications`, `PublicationInput`, `publicaciones` |
 | Galerías, imágenes y texto alternativo | `shared/EditorialImages.jsx` | `/admin/media/...`, `imagenes_editoriales`, PostgreSQL local |
 | Búsquedas, filtros, reportes y descargas | componentes de boletín, eventos, proyectos, usuarios y reportes | consultas autorizadas y exportación CSV; no nuevos campos persistentes |
-Se inspeccionaron todos los componentes React, routers, esquemas, modelos y migraciones existentes antes de las modificaciones. Los formularios usan `api/client.js`; FastAPI recibe JSON o multipart, valida con Pydantic, aplica permisos y reglas en los handlers, y guarda con SQLAlchemy. `get_db()` revierte transacciones fallidas. La compilación sirve React y `/api` desde el mismo origen.
+
+Se inspeccionaron todos los componentes React, routers, esquemas, modelos y migraciones existentes antes de las modificaciones. Los formularios usan `api/client.js`; FastAPI recibe JSON o multipart, valida con Pydantic, aplica permisos y reglas en los handlers, y guarda con SQLAlchemy. `get_db()` revierte transacciones fallidas. La compilación de producción sirve React y `/api` desde el mismo origen.
+
 ## Problemas encontrados
+
 | Archivo | Problema y riesgo | Solución implementada |
 | --- | --- | --- |
 | `app/schemas/{portal,usuario}.py` | Alto: booleanos/números podían convertirse implícitamente; login no acotaba el límite bcrypt | `StrictInt`, `StrictBool`, precio JSON numérico finito con dos decimales, límite UTF-8 de 72 bytes y fechas/horas explícitas |
@@ -43,7 +49,9 @@ Se inspeccionaron todos los componentes React, routers, esquemas, modelos y migr
 | `shared/portal/ui.jsx` y formularios | Medio: estados de envío incompletos, espacios como valores required, límites incongruentes | componente Form con bloqueo inmediato y fieldset disabled, validación de espacios/bytes, límites compartidos, mensajes y foco |
 | `modules/autenticacion/Login.jsx` | Medio: todos los fallos se mostraban como contraseña incorrecta | mensajes de red, validación y límite de intentos según respuesta real |
 | `shared/registration/FullRegistration.jsx` | Medio: límites de socios/nombre/CP no reflejaban backend | límites y formatos coherentes, dependientes calculados de solo lectura y fecha de nacimiento máxima |
+
 ## Validaciones agregadas
+
 - Nombres de cuenta: Unicode y signos válidos preservados, espacios exteriores eliminados, longitud 1–160. No se inventó una prohibición general de números para nombres de proyectos/equipos o cuentas existentes.
 - Correo: `EmailStr`, máximo 254 y minúsculas; índice único `lower(btrim(correo))`. Edición excluye el ID actual.
 - Contraseñas: creación mínimo 8 caracteres; máximo 72 bytes UTF-8 por el bcrypt existente. Login admite contraseñas históricas cortas, sin recortar espacios. La edición con contraseña vacía conserva el hash.
@@ -53,24 +61,38 @@ Se inspeccionaron todos los componentes React, routers, esquemas, modelos y migr
 - Estados y roles: literales existentes; booleanos exclusivamente `true`/`false`. IDs UUID y relaciones autorizadas comprobadas nuevamente en servidor.
 - Registro completo: las reglas por campo están en `registration_fields.json`: texto 300, textarea 5000, nombre del proyecto/especialidad 160; opciones del selector exactas; cantidades finitas no negativas ≤1e9; cantidades enteras salvo ingresos con hasta dos decimales; CP de cinco dígitos; socios 1–20. Los requisitos solo se exigen al enviar, conservando el borrador parcial. La revisión administrativa usa la misma definición y el número de socios del registro original.
 - Anexos del registro: 2 MiB cada uno y 20 MiB agregados, PDF/PNG/JPG; nombres sin rutas/control, contenido y dimensiones de imágenes comprobados. Documentos: 5 MiB, PDF/DOC/DOCX. Galerías: 8 MiB, cinco imágenes y normalización WebP existentes.
-- Los uploads se descargan como adjuntos autorizados; los archivos se guardan localmente en PostgreSQL. No se confía en el MIME del navegador.
+
 ## Cambios de tipos
+
 Pydantic ahora distingue enteros, booleanos, precios y fechas sin coerciones peligrosas. UUID y fechas continúan viajando como strings JSON explícitos; no se activó strict global que rompiera esos contratos. El formulario completo conserva strings en JSON porque su formato admite borradores y campos heterogéneos; el servidor interpreta y valida cada campo según su especificación.
+
 ## Cambios de backend
+
 Se mantienen las rutas existentes. Se añadieron esquemas compartidos (`schemas/validation.py`), DTOs para integrante/tipo de evento, middleware de tamaño, límites de login y preflight de migración. Los handlers mantienen las listas de campos permitidos: la propiedad viene del usuario autenticado; metadatos de pantalla enviados por clientes antiguos siguen siendo ignorados, sin asignarse a las entidades. Contraseñas y versión interna no aparecen en `/portal/state`.
+
 ## Cambios de base de datos
+
 Migración Alembic `3a608b5c8533`, posterior a `295fe31b7422`:
+
 - `usuarios.auth_version`: entero no nulo, default 0; compatible con la versión anterior durante el despliegue.
 - Índices únicos de correos y tipos normalizados; índice parcial de tutoría confirmada por horario.
 - CHECKs: nombre/correo de cuenta, progreso, cupo/precio/modalidad/estado de evento, intervalo de horario, nombre/estado de tarea, estado de tutoría, categoría/vigencia de publicación.
 - Comprobación previa de duplicados y datos incompatibles. Si falla, PostgreSQL revierte la migración; no se eliminan ni corrigen datos de producción automáticamente.
 - Reversión de aplicación: la imagen anterior puede utilizar el esquema ampliado. No es necesario revertir la BD para recuperar el servicio. Una bajada explícita de la migración eliminaría la nueva versión/índices/restricciones, sin borrar las tablas del negocio.
+
 ## Cambios de seguridad
-Se mantienen consultas parametrizadas/ORM, permisos de rol y propiedad, transacciones con locks, unicidad de inscripciones, revisión de estados. React escapa el texto y el exportador CSV existente neutraliza fórmulas. La autenticación sigue siendo Bearer JWT: no se introdujeron cookies ni una nueva arquitectura. Los errores no devuelven contraseñas, archivos, SQL o stack traces. La revocación de contraseña/rol de coordinación no requiere almacenar JWTs en texto plano.
+
+Se mantienen consultas parametrizadas/ORM, permisos de rol y propiedad, transacciones con locks, unicidad de inscripciones y revisión de estados. React escapa el texto y el exportador CSV existente neutraliza fórmulas. La autenticación sigue siendo Bearer JWT: no se introdujeron cookies ni una nueva arquitectura. Los errores no devuelven contraseñas, archivos, SQL o stack traces. La revocación de contraseña/rol de coordinación no requiere almacenar JWTs en texto plano.
+
 Las actualizaciones de dependencias se justifican por los [avisos del parser multipart](https://github.com/Kludex/python-multipart/security/advisories/GHSA-pp6c-gr5w-3c5g), su [parser urlencoded](https://github.com/Kludex/python-multipart/security/advisories/GHSA-5rvq-cxj2-64vf), [spooling de Starlette](https://github.com/Kludex/starlette/security/advisories/GHSA-2c2j-9gv5-cj73) y las [correcciones JWT](https://github.com/mpdavis/python-jose/releases/tag/3.4.0). Los endpoints existentes usan JSON o multipart; se rechaza urlencoded antes del parsing para mitigar el [límite ignorado en Starlette 0.x](https://github.com/Kludex/starlette/security/advisories/GHSA-82w8-qh3p-5jfq), sin forzar una actualización mayor de framework.
+
 ## Tests realizados
-Comandos previstos/ejecutados: `npm test`, `npm run build`, `python -m unittest discover -s tests -v` contra PostgreSQL temporal, construcción de `Dockerfile.production`, `git diff --check` y comprobaciones locales del portal. Se agregaron casos de tipos estrictos, límites UTF-8, fechas, anexos falsificados, administración, errores sin datos sensibles y revocación de tokens.
+
+Comandos previstos/ejecutados: `npm test`, `npm run build`, `python -m unittest discover -s tests -v` contra PostgreSQL temporal, construcción de `Dockerfile.production` y `git diff --check`. Se agregaron casos de tipos estrictos, límites UTF-8, fechas, anexos falsificados, administración, errores sin datos sensibles y revocación de tokens.
+
 ## Problemas pendientes y límites
+
+
 - `npm audit --omit=dev` informa dos avisos moderados de React Router 6. La corrección propuesta requiere Router 7; no se realizó una actualización mayor ajena a los formularios. El portal utiliza rutas internas controladas y no hidrata errores SSR. Debe planificarse esa actualización y revisar también los avisos de herramientas de desarrollo.
 - El contador de login es por proceso; debe compartirse entre réplicas si se escala el servicio.
 - El almacenamiento del JWT en localStorage y la duración existente se conservan; cambiar a cookies requiere un trabajo separado de contrato/CSRF. Las respuestas sensibles están marcadas no-store.

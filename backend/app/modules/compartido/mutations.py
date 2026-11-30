@@ -41,7 +41,7 @@ def save_initial_registrations(db, user, key, values, row, payload, new, collect
         trail = list(row.historial or []) if row else []
         if not row or next_status != row.estatus:
             trail.append(registration_event(user, row.estatus if row else None, next_status, "Registro enviado a coordinación." if complete else "Borrador creado."))
-        values = {"user": user.id, "datos": datos, "archivos": archivos, "estatus": next_status, "historial": trail}
+        values = {"user": user.id, "datos": datos, "archivos": archivos, "estatus": next_status, "historial": trail, "wizard_step": values["wizard_step"]}
 
     return row, values
 
@@ -49,6 +49,10 @@ def save_initial_registrations(db, user, key, values, row, payload, new, collect
 def save_appointments(db, user, key, values, row, payload, new, collection):
     if user.rol == RolUsuario.externo:
         fail("Las tutorías requieren ser emprendedor.", 403)
+    if admin(user):
+        from app.access import has_department_access
+        if not has_department_access(db, user, "incubadora"):
+            fail("No tienes acceso a este departamento.", 403)
     if new:
         record(db, Usuario, user.id, lock=True)
     slot = record(db, Horario, values["slot"], lock=True)
@@ -79,7 +83,7 @@ def save_appointments(db, user, key, values, row, payload, new, collection):
 
 def save_innovation(db, user, key, values, row, payload, new, collection):
     team_version = values.pop('equipo_version', None)
-    if user.rol == RolUsuario.externo or (row and not admin(user) and row.user != user.id):
+    if user.rol not in (RolUsuario.estudiante, RolUsuario.admin) or (row and not admin(user) and row.user != user.id):
         fail("No tienes acceso a esta propuesta.", 403)
     if row:
         from app.models.innovatec import EquipoInnovaTec

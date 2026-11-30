@@ -12,7 +12,7 @@ try {
     outfile: output,
     platform: 'node', format: 'esm', bundle: true, packages: 'external',
     jsx: 'automatic', loader: { '.css': 'empty' },
-    define: { 'import.meta.env.VITE_API_URL': '"http://localhost:8000"', 'process.env.NODE_ENV': '"production"' },
+    define: { 'import.meta.env.VITE_API_URL': '"http://127.0.0.1:8000"', 'process.env.NODE_ENV': '"production"' },
   });
   await import(pathToFileURL(output).href);
 } finally {

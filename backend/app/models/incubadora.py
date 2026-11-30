@@ -1,5 +1,5 @@
 """Additive institutional follow-up, referencing the existing project/registration."""
-from sqlalchemy import Column, String, Integer, Date, DateTime, ForeignKey, JSON, Boolean, CheckConstraint, func
+from sqlalchemy import Column, String, Integer, Date, DateTime, ForeignKey, JSON, Boolean, CheckConstraint, func, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from app.database import Base
 from app.models.portal import Identified
@@ -54,6 +54,16 @@ class DiagnosticoIncubadora(Identified, Base):
     version = Column(Integer, nullable=False, default=1, server_default='1')
     historial = Column(JSON, nullable=False, default=list, server_default='[]')
     creado_en = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class BorradorRegistroIncubadora(Identified, Base):
+    __tablename__ = 'borradores_registro_incubadora'
+    __table_args__ = (UniqueConstraint('usuario_id', name='uq_borrador_registro_usuario'), CheckConstraint('paso BETWEEN 0 AND 3', name='ck_borrador_registro_paso'))
+    usuario_id = Column(UUID(as_uuid=True), ForeignKey('usuarios.id', ondelete='CASCADE'), nullable=False)
+    datos = Column(JSON, nullable=False, default=dict)
+    paso = Column(Integer, nullable=False, default=0, server_default='0')
+    version = Column(Integer, nullable=False, default=1, server_default='1')
+    actualizado_en = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
 
 
 class ExpedienteIncubadora(Identified, Base):

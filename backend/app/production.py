@@ -49,7 +49,7 @@ async def web_headers(request, call_next):
 
 @app.get('/robots.txt', response_class=PlainTextResponse)
 def robots(request: Request):
-    return 'User-agent: *\nAllow: /\n' + ''.join(f'Disallow: /{path}/\n' for path in ('api', 'coordinador', 'emprendedor', 'externo', 'asesor', 'innovatecnm', 'vista-previa')) + f'Sitemap: {public_origin(request).rstrip("/")}/sitemap.xml\n'
+    return 'User-agent: *\nAllow: /\n' + ''.join(f'Disallow: /{path}/\n' for path in ('api', 'coordinador', 'emprendedor', 'externo', 'docente', 'asesor', 'innovatecnm', 'vista-previa')) + f'Sitemap: {public_origin(request).rstrip("/")}/sitemap.xml\n'
 
 
 @app.get('/sitemap.xml')

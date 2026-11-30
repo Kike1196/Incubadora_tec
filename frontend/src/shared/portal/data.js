@@ -1,7 +1,7 @@
 import { portalClock } from './schedule.js';
-export const roleNames = { estudiante: 'Emprendedor', admin: 'Coordinador', externo: 'Externo' };
-export const rolePaths = { estudiante: 'emprendedor', admin: 'coordinador', externo: 'externo' };
-export const demoPeople = { estudiante: 'Diego Ramírez', admin: 'Ana Martínez', externo: 'Karla Soto' };
+export const roleNames = { estudiante: 'Emprendedor', admin: 'Coordinador', externo: 'Externo', docente: 'Docente' };
+export const rolePaths = { estudiante: 'emprendedor', admin: 'coordinador', externo: 'externo', docente: 'docente' };
+export const demoPeople = { estudiante: 'Diego Ramírez', admin: 'Ana Martínez', externo: 'Karla Soto', docente: 'Docente ITS' };
 export const specialties = ['Ing. en Sistemas', 'Ing. Industrial', 'Ing. en Gestión Empresarial', 'Ing. Mecatrónica'];
 export const today = () => portalClock().date;
 export const money = value => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(value);
@@ -42,6 +42,6 @@ export function initialData() {
     payments: [{ id: 'P-1001', event: 'pitch', user: 'luis', importe: 350, estatus: 'Pagado', fecha: '2026-09-10' }],
     slots: [{ id: 's1', fecha: '2026-09-21', inicio: '09:00', fin: '10:00', coordinador: 'ana' }, { id: 's2', fecha: '2026-09-23', inicio: '10:00', fin: '11:00', coordinador: 'ana' }, { id: 's3', fecha: '2026-09-24', inicio: '09:00', fin: '10:00', coordinador: 'ana' }],
     appointments: [], requests: [], innovation: [],
-    roles: [{ id: 'admin', nombre: 'Coordinador', descripcion: 'Administra usuarios, eventos, reportes y tutorías', permisos: 'Gestión total' }, { id: 'estudiante', nombre: 'Emprendedor', descripcion: 'Da seguimiento a su propio proyecto', permisos: 'Gestión de su proyecto' }, { id: 'externo', nombre: 'Externo', descripcion: 'Consulta eventos y solicita ingreso a la incubadora', permisos: 'Acceso limitado' }],
+    roles: [{ id: 'admin', nombre: 'Coordinador', descripcion: 'Administra usuarios, eventos, reportes y tutorías', permisos: 'Gestión total' }, { id: 'estudiante', nombre: 'Emprendedor', descripcion: 'Da seguimiento a su propio proyecto', permisos: 'Gestión de su proyecto' }, { id: 'externo', nombre: 'Externo', descripcion: 'Consulta eventos y solicita ingreso a la incubadora', permisos: 'Acceso limitado' }, { id: 'docente', nombre: 'Docente', descripcion: 'Asesora equipos InnovaTec asignados', permisos: 'Consulta de información y equipos InnovaTec asignados' }],
   };
 }

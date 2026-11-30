@@ -13,6 +13,7 @@ class RolUsuario(str, enum.Enum):
     admin = "admin"
     estudiante = "estudiante"
     externo = "externo"
+    docente = "docente"
 
 
 class Usuario(Base):

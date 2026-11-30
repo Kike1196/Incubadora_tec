@@ -31,7 +31,7 @@ class FormValidationTest(unittest.TestCase):
 
     def test_chunked_body_limits_and_unused_urlencoded_format(self):
         from app.request_safety import BodyLimitMiddleware
-        async def run(headers, chunks):
+        async def run(headers, chunks, path="/auth/login"):
             responses = []
             called = []
             async def app(scope, receive, send):
@@ -40,11 +40,14 @@ class FormValidationTest(unittest.TestCase):
                 return chunks.pop(0)
             async def send(message):
                 responses.append(message)
-            await BodyLimitMiddleware(app)({"type": "http", "method": "POST", "path": "/auth/login", "headers": headers}, receive, send)
+            await BodyLimitMiddleware(app)({"type": "http", "method": "POST", "path": path, "headers": headers}, receive, send)
+            if called:
+                return 200
             self.assertFalse(called)
             return responses[0]["status"]
         self.assertEqual(asyncio.run(run([], [{"type": "http.request", "body": b"x" * 40000, "more_body": True}, {"type": "http.request", "body": b"x" * 40000, "more_body": False}])), 413)
         self.assertEqual(asyncio.run(run([(b"content-type", b"application/x-www-form-urlencoded")], [])), 415)
+        self.assertEqual(asyncio.run(run([], [{"type": "http.request", "body": b"x" * (1024 * 1024), "more_body": False}], "/portal/payments/demo/receipt")), 200)
 
     def test_account_normalization_unicode_and_bcrypt_byte_limit(self):
         values = dict(nombre="  María O'Neill-Güemes  ", correo="Maria@Example.COM", password="PassWord 2026", rol="estudiante")
@@ -107,3 +110,37 @@ class FormValidationTest(unittest.TestCase):
         for values in ({"principal.ingreso_personal": "1.234"}, {"principal.nacimiento": "9999-12-31"}, {"principal.ingreso_personal": "NaN"}, {"identificacion.numero_solicitantes": "1.5"}):
             with self.assertRaises(HTTPException):
                 validate_data(values)
+
+    def test_simplified_registration_validates_reduced_fields_and_team_count(self):
+        values = {
+            "registro.formato": "simplificado-v1",
+            "participante.nombre": "Ana Pérez",
+            "participante.correo": "ana@example.com",
+            "participante.perfil": "Estudiante",
+            "participante.equipo": "No",
+            "proyecto.nombre": "EcoPack",
+            "proyecto.giro": "Tecnología",
+            "proyecto.etapa": "Idea",
+            "proyecto.problema": "Reducir residuos de envases.",
+            "proyecto.producto": "Envases reutilizables.",
+            "apoyos.seleccionados": '["Estudio de mercado"]',
+            "apoyos.objetivo": "Validar la propuesta con clientes.",
+            "participante.firma": "Ana Pérez",
+        }
+        clean = validate_data(values, complete=True)
+        self.assertEqual(clean["proyecto.nombre"], "EcoPack")
+        self.assertNotIn("principal.curp", clean)
+
+        with self.assertRaises(HTTPException):
+            validate_data({**values, "participante.equipo": "Sí"}, complete=True)
+        team = validate_data({**values, "participante.equipo": "Sí", "participante.integrantes": "3"}, complete=True)
+        self.assertEqual(team["participante.integrantes"], "3")
+        with self.assertRaises(HTTPException):
+            validate_data({**values, "participante.equipo": "Sí", "participante.integrantes": "3", "proyecto.giro": "Giro inventado"}, complete=True)
+
+    def test_simplified_registration_preserves_prior_attachments_without_requiring_new_ones(self):
+        data = {"registro.formato": "simplificado-v1"}
+        existing = {"principal.rfc": {"name": "antecedente.pdf", "data": "contenido"}}
+        self.assertEqual(merge_files(data, existing, {}, complete=True), existing)
+        with self.assertRaises(HTTPException):
+            merge_files(data, existing, {"principal.rfc": None})

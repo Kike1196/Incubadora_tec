@@ -42,6 +42,12 @@ async function main() {
     await page.fill('textarea[name=aviso_privacidad]', 'Aviso sintético de prueba; no es un aviso institucional aprobado para uso real.');
     await page.evaluate('document.querySelector("input[name=aviso_aprobado]").click();document.querySelector("input[name=publicada]").click();document.querySelector("input[name=titulo]").form.requestSubmit()');
     await page.wait('!!document.querySelector(".notice") && document.querySelector(".notice").textContent.includes("guardados")');
+    const teacher = { nombre: 'Docente temporal de prueba', correo: `docente-${randomUUID()}@example.com`, password: randomUUID(), rol: 'docente', especialidad: 'Innovación' };
+    const teacherId = randomUUID();
+    const accountSetup = await page.evaluate(`fetch('/api/portal/users/${teacherId}',{method:'PUT',headers:{'Content-Type':'application/json',Authorization:'Bearer '+localStorage.getItem('access_token')},body:${JSON.stringify(JSON.stringify(teacher))}}).then(async r=>({status:r.status,body:await r.json()}))`);
+    assert.equal(accountSetup.status, 200, `Coordination can create a docente account: ${JSON.stringify(accountSetup.body)}`);
+    const selfRole = await page.evaluate(`fetch('/api/auth/registro',{method:'POST',headers:{'Content-Type':'application/json'},body:${JSON.stringify(JSON.stringify({...teacher,correo:`self-${teacher.correo}`}) )}}).then(r=>r.status)`);
+    assert.equal(selfRole, 403, 'Public registration cannot self-assign DOCENTE');
     await page.viewport(320, 900, 3); await layout();
     await page.screenshot(path.join(artifacts, 'innova-convocatoria-movil.png'), true);
     await page.navigate(new URL('/innovatec/convocatoria', base).href);
@@ -64,8 +70,8 @@ async function main() {
     await page.fill('input[name=integrante_0_correo]', account.correo);
     await page.fill('input[name=integrante_0_carrera]', 'Carrera temporal');
     await page.fill('input[name=integrante_0_semestre]', '4');
-    await page.fill('input[name=integrante_1_nombre]', 'Asesora temporal de prueba');
-    await page.fill('input[name=integrante_1_correo]', `advisor-${randomUUID()}@example.com`);
+    await page.fill('input[name=integrante_1_nombre]', teacher.nombre);
+    await page.fill('input[name=integrante_1_correo]', teacher.correo);
     await layout();
     await page.screenshot(path.join(artifacts, 'innova-inscripcion-movil.png'), true);
     await page.evaluate('document.querySelector("input[name=privacidad]").click()');
@@ -85,14 +91,33 @@ async function main() {
     await page.screenshot(path.join(artifacts, 'innova-equipo-escritorio.png'), true);
     await page.evaluate('localStorage.clear()'); await login(admin);
     await page.navigate(new URL(`/coordinador/innovatec/equipos/${result.id}`, base).href);
+    const linkedTeam = await page.evaluate(`fetch('/api/portal/innovatec/equipos/${result.id}',{headers:{Authorization:'Bearer '+localStorage.getItem('access_token')}}).then(r=>r.json())`);
+    const advisor = linkedTeam.integrantes.find(member=>member.tipo==='asesor');
+    const assignment = await page.evaluate(`fetch('/api/portal/innovatec/equipos/${result.id}/asesores/${advisor.id}',{method:'PUT',headers:{'Content-Type':'application/json',Authorization:'Bearer '+localStorage.getItem('access_token')},body:${JSON.stringify(JSON.stringify({docente_id:teacherId}))}}).then(async r=>({status:r.status,body:await r.json()}))`);
+    assert.equal(assignment.status, 200, `Coordinator can link the asesor row to its docente account: ${JSON.stringify(assignment.body)}`);
+    assert.equal(assignment.body.integrantes.find(member=>member.id===advisor.id).usuario_id, teacherId);
+    await page.navigate(new URL(`/coordinador/innovatec/equipos/${result.id}`, base).href);
     await page.wait('Array.from(document.forms).some(f=>f.getAttribute("aria-label")==="Revisión de propuesta InnovaTec")');
     await page.evaluate('Array.from(document.forms).find(f=>f.getAttribute("aria-label")==="Revisión de propuesta InnovaTec").requestSubmit()');
     await page.wait('document.body.textContent.includes("Revisión guardada")');
     await page.wait('document.body.textContent.includes("Folio: ITS-INN")');
+    await page.evaluate('localStorage.clear()'); await login(teacher);
+    const teacherTeams = await page.evaluate('fetch("/api/portal/innovatec/equipos",{headers:{Authorization:"Bearer "+localStorage.getItem("access_token")}}).then(r=>r.json())');
+    assert.equal(teacherTeams.total, 1, `The assigned docente receives only linked teams: ${JSON.stringify(teacherTeams)}`);
+    await page.navigate(new URL('/docente/innovatec/equipos', base).href);
+    try { await page.wait("document.body.textContent.includes('Proyecto temporal con innovación')"); }
+    catch (error) { console.error(await page.evaluate('({path:location.pathname,heading:document.querySelector("h1")?.textContent,text:document.body.textContent.slice(0,1800)})')); console.error(page.errors()); throw error; }
+    await page.navigate(new URL(`/docente/innovatec/equipos/${result.id}`, base).href);
+    await page.wait('document.body.textContent.includes("Folio: ITS-INN")');
+    assert.equal(await page.evaluate('document.querySelectorAll("form").length'), 0, 'Docente team view is read only');
+    const teacherCalls = await page.evaluate('fetch("/api/portal/innovatec/convocatorias",{headers:{Authorization:"Bearer "+localStorage.getItem("access_token")}}).then(r=>r.json())');
+    assert.ok(teacherCalls.some(item=>item.titulo==='Convocatoria temporal de verificación'), 'Docente can see published InnovaTec information');
+    const forbiddenStateChange = await page.evaluate(`fetch('/api/portal/innovatec/equipos/${result.id}/estado',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+localStorage.getItem('access_token')},body:${JSON.stringify(JSON.stringify({estado:'baja',version:assignment.body.version,motivo:'No autorizado'}))}}).then(r=>r.status)`);
+    assert.equal(forbiddenStateChange, 403, 'Docente cannot change team state');
     await page.viewport(320, 900, 3); await layout();
     await page.screenshot(path.join(artifacts, 'innova-coordinacion-movil.png'), true);
     assert.equal(page.errors().length, 0, 'No browser runtime exceptions');
-    console.log('PASS: real Chrome convocatoria, consent, structured roster, confirmation, double submission, owner/admin team detail, existing proposal review and mobile/desktop layout.');
+    console.log('PASS: real Chrome convocatoria, consent, roster, DOCENTE account/assignment, assigned team read access, protected writes, proposal review and responsive layout.');
   } finally { await page.close(); }
 }
 main().catch(error => { console.error(error.message); process.exitCode = 1; });

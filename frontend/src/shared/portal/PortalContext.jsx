@@ -25,6 +25,7 @@ export function PortalProvider({ children }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [paymentsMode, setPaymentsMode] = useState(preview ? 'prueba' : 'deshabilitado');
+  const [paymentAccount, setPaymentAccount] = useState({ numero: '', titular: '', banco: '' });
   const inFlight = useRef(false);
   const refreshSequence = useRef(0);
   const activeIdentity = useRef(identity);
@@ -39,6 +40,7 @@ export function PortalProvider({ children }) {
       setData(response.data.data); setUser(response.data.user);
       localStorage.setItem('rol', response.data.user.rol);
       setPaymentsMode(response.data.paymentsMode);
+      setPaymentAccount(response.data.paymentAccount || { numero: '', titular: '', banco: '' });
       setLoadedFor(captured); setError('');
       return true;
     } catch (err) {
@@ -67,7 +69,7 @@ export function PortalProvider({ children }) {
     const interval = window.setInterval(() => {
       if (!preview && token && document.visibilityState === 'visible' && !inFlight.current
         && !document.querySelector('form, dialog[open]')) refresh();
-    }, 30000);
+    }, 60000);
     return () => { window.removeEventListener('focus', onFocus); window.clearInterval(interval); };
   }, [identity]);
 
@@ -185,6 +187,24 @@ export function PortalProvider({ children }) {
     if (preview) { notify('La revisión de documentos está disponible en el portal con sesión iniciada.'); return false; }
     return (await perform(() => api.post(`/portal/documents/${id}/review`, { estatus, estatus_anterior, observaciones }))) !== null;
   }
+  async function uploadPaymentReceipt(id, file, fecha_deposito) {
+    if (preview) { notify('La carga de comprobantes está disponible con sesión iniciada.'); return false; }
+    const body = new FormData(); body.append('file', file); body.append('fecha_deposito', fecha_deposito);
+    return (await perform(() => api.post(`/portal/payments/${id}/receipt`, body))) !== null;
+  }
+  async function reviewPayment(id, estatus, observaciones = '') {
+    if (preview) { notify('La revisión de pagos está disponible para coordinación con sesión iniciada.'); return false; }
+    return (await perform(() => api.post(`/portal/payments/${id}/review`, { estatus, estatus_anterior: 'En revisión', observaciones }))) !== null;
+  }
+  async function downloadPaymentReceipt(payment) {
+    try {
+      const response = await api.get(`/portal/payments/${payment.id}/receipt`, { responseType: 'blob' });
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement('a'); link.href = url; link.download = payment.comprobante_nombre || `comprobante-${payment.id}`; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return true;
+    } catch { setError('No se pudo descargar el comprobante.'); return false; }
+  }
   async function downloadRegistration(registration) {
     if (preview) { notify('La descarga está disponible para registros reales aprobados.'); return false; }
     setError('');
@@ -212,6 +232,6 @@ export function PortalProvider({ children }) {
     } catch { setError('No se pudo descargar el anexo.'); }
   }
   return <Context.Provider value={{ data, user, preview, notice, notify, error, busy, loading: loadedFor !== identity,
-    paymentsMode, update, remove, register, addType, confirmAttendance, downloadCertificate, addMember, downloadFile, downloadRegistration, downloadRegistrationFile, reviewRegistration, uploadDocument, reviewDocument, refresh }}>{children}</Context.Provider>;
+    paymentsMode, paymentAccount, update, remove, register, addType, confirmAttendance, downloadCertificate, addMember, downloadFile, downloadRegistration, downloadRegistrationFile, reviewRegistration, uploadDocument, reviewDocument, uploadPaymentReceipt, reviewPayment, downloadPaymentReceipt, refresh }}>{children}</Context.Provider>;
 }
 export const usePortal = () => useContext(Context);

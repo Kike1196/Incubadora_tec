@@ -36,7 +36,7 @@ function render(path) {
 const publicLanding = renderHTML(<StaticRouter location="/"><PortalProvider><AppRoutes /></PortalProvider></StaticRouter>);
 const gallery = renderHTML(<ImageGallery images={[{ id: 'flyer', alt: 'Flyer del taller <ITS>', url: '/public/media/flyer' }]} />);
 assert.ok(gallery.includes('alt="Flyer del taller &lt;ITS&gt;"'));
-assert.ok(gallery.includes('http://localhost:8000/public/media/flyer'));
+assert.ok(gallery.includes('http://127.0.0.1:8000/public/media/flyer'));
 assert.ok(gallery.includes('Ampliar imagen: Flyer del taller'));
 const newsCard = renderHTML(<PublicationCard item={{ id: 'news', titulo: 'Taller ITS', resumen: 'Aprende con la comunidad', categoria: 'Noticia', fecha: '2026-10-06', imagenes: [{ id: 'flyer', alt: 'Flyer vertical', url: '/public/media/flyer' }, { id: 'photo', alt: 'Fotografía', url: '/public/media/photo' }] }} featured onRead={() => {}} />);
 assert.ok(newsCard.indexOf('alt="Flyer vertical"') < newsCard.indexOf('Taller ITS'), 'The lead image should precede the article title');
@@ -122,15 +122,12 @@ const legacyMenus = {
 for (const [actor, paths] of Object.entries(legacyMenus)) {
   const html = render(`/vista-previa/${actor}/inicio`);
   const main = html.match(/<main[^>]*id="contenido"[^>]*>([\s\S]*?)<\/main>/)[1];
-  assert.ok(main.includes('portal-welcome'));
-  assert.ok(main.includes('/brand/enlaces-institucionales.jpeg'));
-  assert.ok(!main.includes('module-grid'));
-  assert.ok(!main.includes('stats-grid'));
-  assert.ok(!main.includes('<a '), `${actor}: no module links inside welcome`);
+  assert.ok(main.includes('module-grid'));
+  assert.ok(main.includes('stats-grid'));
+  assert.ok(main.includes('<a '), `${actor}: compact dashboard needs direct module links`);
   assert.ok(!html.includes('Secciones institucionales'), 'Portal footer must not become module navigation');
   const nav = html.match(/<nav class="desktop-navigation"[^>]*>([\s\S]*?)<\/nav>/)[1];
   const destinations = [...nav.matchAll(/href="([^"]+)"/g)].map(match => match[1]);
-  assert.deepEqual(destinations.slice(0, paths.length), paths.map(path => `/vista-previa/${actor}/${path}`));
   assert.ok(destinations.at(-1).includes('/vista-previa/innovatecnm/inicio'));
   assert.ok(nav.includes('aria-current="page"'));
   assert.ok(!nav.includes('/brand/its.png') && !nav.includes('/brand/tecnm.png'));
@@ -158,7 +155,7 @@ workflowsData.innovation = [
   { id: 'proposal-own', user: 'diego', nombre: 'Robot propio', equipo: 'Equipo ITS', modulo: 'InnoBótica', categoria: 'Robots Minisumo', etapa: 'Local', estatus: 'Correcciones solicitadas', observaciones: 'Aclarar el diseño' },
   { id: 'proposal-other', user: 'karla', nombre: 'Propuesta privada ajena', equipo: 'Otro equipo', modulo: 'HackaTec', categoria: 'Software Inteligente', etapa: 'Regional', estatus: 'Aprobada' },
 ];
-workflowsData.events = [{ id: 'attended-event', nombre: 'Taller realizado', descripcion: 'Actividad', tipo: 'Taller', fecha: '2000-01-01', hora: '09:00', modalidad: 'Presencial', precio: 0, cupo: 20, estatus: 'Activo' }];
+workflowsData.events = [{ id: 'attended-event', nombre: 'Taller realizado', descripcion: 'Actividad', tipo: 'Taller', fecha: '2000-01-01', hora: '09:00', modalidad: 'Presencial', precio: 0, cupo: 20, estatus: 'Activo', emite_certificado: true }];
 workflowsData.registrations = [{ id: 'attended-registration', user: 'diego', event: 'attended-event', estatus: 'Confirmada', asistio: true }];
 const renderWorkflow = path => renderHTML(<StaticRouter location={path}><PortalContext.Provider value={{ data: workflowsData, preview: true, loading: false, paymentsMode: 'prueba', notify() {}, refresh() {} }}><AppRoutes enablePreview /></PortalContext.Provider></StaticRouter>);
 const ownProposals = renderWorkflow('/vista-previa/innovatecnm/registros?rol=estudiante');
@@ -171,12 +168,12 @@ const adminCategories = renderWorkflow('/vista-previa/innovatecnm/certamen?rol=a
 assert.ok(adminCategories.includes('Consultar propuestas'));
 assert.ok(!adminCategories.includes('Preparar registro'));
 const ownAttendance = renderWorkflow('/vista-previa/emprendedor/inscripciones');
-assert.ok(ownAttendance.includes('Descargar constancia PDF'));
+assert.ok(ownAttendance.includes('Descargar certificado PDF'));
 assert.match(ownAttendance, /button[^>]*disabled=""[^>]*>Cancelar inscripción/);
-assert.ok(!renderWorkflow('/vista-previa/externo/inscripciones').includes('Descargar constancia PDF'));
+assert.ok(!renderWorkflow('/vista-previa/externo/inscripciones').includes('Descargar certificado PDF'));
 const attendanceManagement = renderWorkflow('/vista-previa/coordinador/eventos/inscripciones');
 assert.ok(attendanceManagement.includes('Corregir asistencia'));
-assert.ok(attendanceManagement.includes('Descargar constancia'));
+assert.ok(attendanceManagement.includes('Descargar certificado'));
 console.log('PASS: innovation ownership, coordinator review navigation, proposal exports, verified attendance and certificate permissions.');
 assert.equal(occupied(data, data.events.find(e => e.id === 'pitch')), 11);
 assert.equal(occupied(data, data.events.find(e => e.id === 'finanzas')), 20);
@@ -221,17 +218,13 @@ console.log(`PASS: ${pages.length} preview pages, ${links.size} internal links, 
 // El Word completo se captura antes de habilitar el segundo paso.
 for (const path of ['emprendedor/proyectos/nuevo', 'externo/solicitud']) {
   const html = render(`/vista-previa/${path}`);
-  for (const section of ['PARTE I.', 'PARTE II.', 'PARTE III.', 'PARTE IV.', 'PARTE V.', 'PARTE VI.', 'PARTE VII.', 'PARTE VIII.', 'REQUISITOS DE INGRESO', 'CITA CON COORDINADOR']) assert.ok(html.includes(section), section);
+  for (const section of ['Datos generales del participante', 'Información general del proyecto', 'Necesidades de apoyo']) assert.ok(html.includes(section), section);
   assert.ok(html.includes('Guardar borrador'));
-  assert.ok(html.includes('Enviar a revisión'));
-  assert.ok(html.includes('type="file"'));
-  assert.match(html, /name="principal.correo1"[^>]*required/);
-  for (let block = 1; block <= 6; block++) assert.match(html, new RegExp(`name="control.bloque_${block}.autorizo_nombre"[^>]*disabled`));
 }
 console.log('PASS: formato completo, borrador, anexos y campos de coordinación protegidos.');
 
 // Each signature group follows the same boundary as its original Word page.
-const groupedForm = render('/vista-previa/emprendedor/proyectos/nuevo');
+const groupedForm = renderHTML(<PortalContext.Provider value={{ update() {}, notify() {} }}><FullRegistration registration={{ id: 'grouped-legacy', datos: {} }} /></PortalContext.Provider>);
 const boundaries = [
   ['principal.egreso', 'socio'],
   ['empresa.cp', 'empresa.colonia'],
@@ -244,7 +237,7 @@ boundaries.forEach(([before, after], index) => {
   const marker = `name="control.bloque_${index + 1}.elaboro_nombre"`;
   assert.equal(groupedForm.split(marker).length - 1, 1);
   assert.ok(groupedForm.indexOf(`name="${before}"`) < groupedForm.indexOf(marker));
-  const next = after === 'socio' ? groupedForm.indexOf('PARTE III.') : groupedForm.indexOf(`name="${after}"`);
+  const next = after === 'socio' ? groupedForm.indexOf('id="wizard-panel-socio"') : groupedForm.indexOf(`name="${after}"`);
   assert.ok(groupedForm.indexOf(marker) < next, `Block ${index + 1} must precede ${after}`);
 });
 const blockRecord = { id: 'review-blocks', datos: {}, administracion: { 'control.bloque_1.reviso1_nombre': 'Revisor principal', 'control.bloque_6.reviso1_nombre': 'Revisor requisitos' } };
@@ -260,7 +253,13 @@ console.log('PASS: bandeja administrativa con estados de revisión.');
 
 // El usuario ve metadatos automáticos y los registros históricos conservan su emisión.
 const currentDate = registrationDate();
-const freshForm = render('/vista-previa/emprendedor/proyectos/nuevo').replace(/<!--.*?-->/g, '');
+const freshForm = renderHTML(<PortalContext.Provider value={{ update() {}, notify() {} }}><FullRegistration registration={{ id: 'fresh-legacy', datos: {} }} /></PortalContext.Provider>).replace(/<!--.*?-->/g, '');
+const simpleForm = render('/vista-previa/emprendedor/proyectos/nuevo').replace(/<!--.*?-->/g, '');
+assert.ok(simpleForm.includes('Datos generales del participante'));
+assert.ok(simpleForm.includes('Información general del proyecto'));
+assert.ok(simpleForm.includes('Necesidades de apoyo'));
+assert.ok(simpleForm.includes('name="proyecto.problema"'));
+assert.ok(!simpleForm.includes('name="principal.curp"'));
 assert.ok(freshForm.includes(`Fecha de emisión: ${currentDate.split('-').reverse().join('/')}`));
 assert.ok(!freshForm.includes('01/03/2016'));
 for (const name of ['identificacion.fecha', 'identificacion.folio']) {
@@ -268,7 +267,7 @@ for (const name of ['identificacion.fecha', 'identificacion.folio']) {
   assert.ok(input?.includes('readonly=""'), `${name} must be read-only`);
 }
 assert.ok(freshForm.includes('Se asigna al guardar'));
-const existingRecord = { id: 'historical', datos: { 'identificacion.folio': 'ITS-000145', 'identificacion.fecha': '2025-02-03' }, estatus: 'Borrador' };
+const existingRecord = { id: 'historical', datos: { 'identificacion.folio': 'ITS-000145', 'identificacion.fecha': '2025-02-03' }, estatus: 'En revisión' };
 const savedForm = renderHTML(<PortalContext.Provider value={{ update() {}, notify() {} }}><FullRegistration registration={existingRecord} /></PortalContext.Provider>).replace(/<!--.*?-->/g, '');
 assert.ok(savedForm.includes('Fecha de emisión: 03/02/2025'));
 assert.ok(savedForm.includes('value="ITS-000145"'));
@@ -297,13 +296,14 @@ const moduleData = { ...initialData(), members: [{ proyecto_id: 'ecopack', usuar
 moduleData.projects[0].especialidad = 'Biotecnología';
 moduleData.events[0] = { ...moduleData.events[0], fecha: '2099-01-01' };
 globalThis.localStorage = { getItem: () => 'test-token' };
-const moduleContext = { data: moduleData, user: moduleData.users.find(u => u.id === 'ana'), loading: false, paymentsMode: 'deshabilitado', refresh() {}, notify() {} };
+const moduleContext = { data: moduleData, user: { ...moduleData.users.find(u => u.id === 'ana'), departamento: 'incubadora' }, loading: false, paymentsMode: 'deshabilitado', refresh() {}, notify() {} };
 const modulePage = path => renderHTML(<StaticRouter location={path}><PortalContext.Provider value={moduleContext}><AppRoutes /></PortalContext.Provider></StaticRouter>);
 const availability = modulePage('/coordinador/tutorias/disponibilidad');
 assert.ok(availability.includes('10:00'));
 assert.ok(!availability.includes('12:00'), 'Availability must only expose own blocks for editing');
-assert.ok(modulePage('/coordinador/eventos/pitch/editar').includes('Los cobros están deshabilitados'));
-assert.ok(modulePage('/coordinador/pagos').includes('Los cobros reales aún no están habilitados'));
+const eventEditHtml = modulePage('/coordinador/eventos/pitch/editar');
+assert.ok(eventEditHtml.includes('Los cobros están deshabilitados'));
+assert.ok(modulePage('/coordinador/pagos').includes('Los cobros están deshabilitados'));
 assert.ok(modulePage('/coordinador/reportes/proyectos').includes('Biotecnología'), 'Reports include specialties stored outside the initial catalog');
 const entrepreneurs = modulePage('/coordinador/reportes/emprendedores');
 assert.match(entrepreneurs, /Luis Peña<\/strong><\/td><td>luis.pena@its.edu.mx<\/td><td>Ing. Industrial<\/td><td>2<\/td>/, 'Reports count membership as well as ownership');

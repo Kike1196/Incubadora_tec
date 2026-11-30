@@ -1,14 +1,16 @@
 """Rellena una copia del Word institucional; no reconstruye la plantilla."""
 from datetime import date
 from io import BytesIO
+import json
 from pathlib import Path
 import re
 from xml.dom import minidom
 from zipfile import ZipFile
 
-from app.initial_registration import participants, SPEC, CATEGORIES
+from app.initial_registration import participants, SPEC, CATEGORIES, SIMPLIFIED_FORMAT
 
 TEMPLATE = Path(__file__).resolve().parents[2] / "templates" / "registro-original.docx"
+SIMPLIFIED_TEMPLATE = Path(__file__).resolve().parents[2] / "templates" / "registro-simplificado.docx"
 WORD_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 
@@ -111,6 +113,106 @@ def fill(table, row, column, value, size=20):
     return set_text(cell(table, row, column), value, size)
 
 
+def replace_paragraph(body, paragraph, value, size=20):
+    parent = paragraph.parentNode
+    wrapper = element(paragraph.ownerDocument, "tc")
+    parent.replaceChild(wrapper, paragraph)
+    wrapper.appendChild(paragraph)
+    set_text(wrapper, value, size)
+    wrapper.removeChild(paragraph)
+    parent.replaceChild(paragraph, wrapper)
+    return paragraph
+
+
+def build_simplified_registration_word(registration):
+    data = registration.datos
+    output = BytesIO()
+    with ZipFile(SIMPLIFIED_TEMPLATE) as source:
+        doc = minidom.parseString(source.read("word/document.xml"))
+        body = doc.getElementsByTagName("w:body")[0]
+        paragraphs = children(body, "p")
+
+        def replace_first(match, value):
+            paragraph = next((p for p in paragraphs if match(text_content(p))), None)
+            if paragraph is None:
+                raise ValueError("No se encontró un campo del formato simplificado.")
+            replace_paragraph(body, paragraph, value)
+
+        def replace_answer_after(marker, value):
+            for index, paragraph in enumerate(paragraphs[:-1]):
+                if marker.casefold() not in text_content(paragraph).casefold():
+                    continue
+                answer = paragraphs[index + 1]
+                if re.fullmatch(r"[ _]+", text_content(answer)):
+                    replace_paragraph(body, answer, value)
+                    return
+            raise ValueError("No se encontró un espacio de respuesta del formato simplificado.")
+
+        def choices_line(label, options, selected):
+            return label + "  " + "   ".join(("☒" if option in selected else "☐") + " " + option for option in options)
+
+        def choice_values(value):
+            try:
+                parsed = json.loads(value or "[]")
+                return set(item for item in parsed if isinstance(item, str)) if isinstance(parsed, list) else set()
+            except (TypeError, json.JSONDecodeError):
+                return set()
+
+        profile_options = ["Estudiante", "Egresado(a)", "Docente", "Público externo"]
+        giro_options = ["Industria / manufactura", "Comercio", "Servicios", "Tecnología", "Otro"]
+        stage_options = ["Idea", "Prototipo", "Validación con clientes", "Ya opera / vende"]
+        support_options = ["Definir modelo de negocio", "Estudio de mercado", "Costos y finanzas",
+                           "Validar idea o prototipo", "Comercialización", "Formalización de empresa", "Otro"]
+
+        replace_first(lambda text: text.startswith("Fecha:"),
+                      f"Fecha: {display_date(data.get('identificacion.fecha', ''))}       Folio: {data.get('identificacion.folio', '')}")
+        replace_first(lambda text: text.startswith("Nombre completo:"),
+                      "Nombre completo: " + data.get("participante.nombre", ""))
+        replace_first(lambda text: text.startswith("Teléfono / WhatsApp:"),
+                      f"Teléfono / WhatsApp: {data.get('participante.telefono', '')}    Correo electrónico: {data.get('participante.correo', '')}")
+        replace_first(lambda text: text.startswith("Institución"),
+                      f"Institución (si aplica): {data.get('participante.institucion', '')}    Carrera / profesión: {data.get('participante.carrera', '')}")
+        replace_first(lambda text: text.startswith("Perfil:"), choices_line("Perfil:", profile_options, {data.get("participante.perfil", "")}))
+        replace_first(lambda text: text.startswith("¿Participa con socios"),
+                      choices_line("¿Participa con socios o equipo?", ["No", "Sí"], {data.get("participante.equipo", "")})
+                      + (f"    Número de integrantes: {data.get('participante.integrantes', '')}" if data.get("participante.equipo") == "Sí" else ""))
+        replace_first(lambda text: text.startswith("Nombre del proyecto"),
+                      "Nombre del proyecto o negocio: " + data.get("proyecto.nombre", ""))
+        giro = data.get("proyecto.giro", "")
+        replace_first(lambda text: text.startswith("Giro:"),
+                      choices_line("Giro:", giro_options, {giro}) + (f" ({data.get('proyecto.giro_otro', '')})" if giro == "Otro" and data.get("proyecto.giro_otro") else ""))
+        replace_first(lambda text: text.startswith("Etapa actual:"), choices_line("Etapa actual:", stage_options, {data.get("proyecto.etapa", "")}))
+        replace_answer_after("problema", data.get("proyecto.problema", ""))
+        replace_answer_after("producto o servicio", data.get("proyecto.producto", ""))
+        replace_answer_after("clientes", data.get("proyecto.clientes", ""))
+        replace_answer_after("hace", data.get("proyecto.diferenciador", ""))
+
+        selected_supports = choice_values(data.get("apoyos.seleccionados", ""))
+        def normalized_support_marker(paragraph):
+            return re.sub(r"\s+", "", text_content(paragraph).casefold())
+
+        support_paragraphs = [
+            p for p in paragraphs
+            if "definirmodelo" in normalized_support_marker(p)
+            or ("validaridea" in normalized_support_marker(p) and "prototipo" in normalized_support_marker(p))
+        ]
+        if len(support_paragraphs) != 2:
+            raise ValueError("No se encontraron las opciones de apoyo del formato simplificado.")
+        replace_paragraph(body, support_paragraphs[0], choices_line("", support_options[:3], selected_supports))
+        replace_paragraph(body, support_paragraphs[1], choices_line("", support_options[3:6], selected_supports))
+        replace_first(lambda text: re.sub(r"\s+", "", text).casefold().startswith("☐otro:"),
+                      ("☒" if "Otro" in selected_supports else "☐") + " Otro: " + data.get("apoyos.otro", ""))
+        replace_answer_after("Principal objetivo", data.get("apoyos.objetivo", ""))
+        replace_first(lambda text: text.startswith("Firma del participante:"),
+                      "Firma del participante: " + data.get("participante.firma", ""))
+
+        replacements = {"word/document.xml": doc.toxml(encoding="UTF-8")}
+        with ZipFile(output, "w") as destination:
+            for part in source.infolist():
+                destination.writestr(part, replacements.get(part.filename, source.read(part.filename)))
+    return output.getvalue()
+
+
 def fill_person(table, prefix, data):
     for key, (row, column) in PERSON_CELLS.items():
         value = data.get(f"{prefix}.{key}", "")
@@ -151,6 +253,8 @@ def page_number(table):
 def build_registration_word(registration):
     """Devuelve DOCX con todas las respuestas y las partes originales intactas."""
     data, administration = registration.datos, registration.administracion or {}
+    if data.get("registro.formato") == SIMPLIFIED_FORMAT:
+        return build_simplified_registration_word(registration)
     people = participants(data)
     output = BytesIO()
     with ZipFile(TEMPLATE) as source:

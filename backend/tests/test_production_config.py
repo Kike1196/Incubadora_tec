@@ -6,7 +6,7 @@ from production_start import database_url
 
 
 class ProductionConfigTest(unittest.TestCase):
-    def test_password_special_characters_and_verified_tls(self):
+    def test_password_special_characters_and_tls(self):
         password = "fake@password:/%?#"
         value = database_url({"DB_USER": "app", "DB_PASSWORD": password, "DB_HOST": "db.example"})
         config = ConfigParser()

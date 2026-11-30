@@ -1,4 +1,4 @@
-param([int]$Port=8091,[switch]$SkipBuild,[switch]$InnovaTec,[switch]$OnlyInnovaTec,[switch]$Incubadora,[switch]$Encuestas,[switch]$Difusion,[switch]$OnlyDifusion,[switch]$Gobierno,[switch]$OnlyGobierno,[switch]$Lighthouse,[switch]$OnlyLighthouse)
+param([int]$Port=8091,[switch]$SkipBuild,[switch]$BackendTests,[switch]$InnovaTec,[switch]$OnlyInnovaTec,[switch]$Incubadora,[switch]$Encuestas,[switch]$Difusion,[switch]$OnlyDifusion,[switch]$Gobierno,[switch]$OnlyGobierno,[switch]$Lighthouse,[switch]$OnlyLighthouse)
 $ErrorActionPreference='Stop'
 $repoRoot=Split-Path -Parent $PSScriptRoot
 Set-Location $repoRoot
@@ -54,7 +54,11 @@ try {
   if($LASTEXITCODE -ne 0){throw 'No se pudo preparar la cuenta temporal de coordinación.'}
   $account | ConvertTo-Json | Set-Content -LiteralPath $credentialFile
   $env:TEST_PORTAL_URL=$base;$env:TEST_DESIGN_ADMIN=$credentialFile;$env:TEST_DESIGN_ARTIFACTS=$artifacts
-  if(-not $OnlyInnovaTec -and -not $OnlyDifusion -and -not $OnlyGobierno -and -not $OnlyLighthouse) {
+  if($BackendTests) {
+    docker run --rm --network $network -e "DATABASE_URL=$databaseUrl" -e JWT_SECRET=isolated-design-test-only $image python -m unittest discover -s tests -v
+    if($LASTEXITCODE -ne 0){throw 'Fallaron las pruebas backend en la base aislada.'}
+  }
+  if(-not $BackendTests -and -not $OnlyInnovaTec -and -not $OnlyDifusion -and -not $OnlyGobierno -and -not $OnlyLighthouse) {
     node frontend/scripts/design-browser.cjs
     if($LASTEXITCODE -ne 0){throw 'Falló la prueba de diseño en Chrome.'}
     npm run test:browser --prefix frontend
@@ -62,7 +66,7 @@ try {
   }
   if($InnovaTec -or $OnlyInnovaTec -or $Incubadora) {
     node frontend/scripts/innovatec-browser.cjs
-    if($LASTEXITCODE -ne 0){throw 'Falló el flujo InnovaTec en Chrome.'}
+    if($LASTEXITCODE -ne 0){docker logs $web;throw 'Falló el flujo InnovaTec en Chrome.'}
   }
   if($Incubadora) {
     node frontend/scripts/incubadora-browser.cjs

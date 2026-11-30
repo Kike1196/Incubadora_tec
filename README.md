@@ -14,7 +14,7 @@ La Fase A conserva las rutas, API, autenticación, roles y base de datos existen
 - Marca completa: `BrandImage.jsx`, con WebP/JPEG, alt institucional y despeje proporcional. Encabezado: `InstitutionalBrand.jsx`, recorte exacto más texto HTML; 72/56 px, símbolo 48/40 px y margen compacto aprobado. No se muestran escudos separados junto a la nueva marca.
 - Fuentes autoalojadas Cormorant Garamond/Montserrat, licencias en `frontend/public/fonts`, `font-display: swap`; no paquetes nuevos.
 - Menús por perfil: orden y rutas actuales conservados; Difusión bajo Gestionar noticias, Inactivos bajo Seguimiento, Indicadores bajo Reportes; Encuestas, Catálogo y Gestión InnovaTec añadidos solo a Coordinador. El destino actual interno de InnovaTecNM se conserva hasta recibir una URL externa oficial.
-- Variables locales: `VITE_API_URL`, `DATABASE_URL` y `JWT_SECRET`. Para compilar como producción, usar `VITE_API_URL=/api`; no poner secretos en el frontend. La Fase A no añade variables ni migraciones y no modifica `.env`.
+- Variables existentes: `VITE_API_URL`, `DATABASE_URL` y `JWT_SECRET`. No poner secretos en el frontend.
 
 Pruebas y build: `npm test --prefix frontend`, `npm run build --prefix frontend`, suite Python existente con PostgreSQL aislado. Prueba reproducible de diseño y formularios en Chrome: `./scripts/verify-design-local.ps1` (Docker y Chrome requeridos; puerto local 8091). Crea su propia red/BD y cuentas sintéticas, conserva capturas en `.local/design-test-*` y elimina los recursos temporales al terminar. `-SkipBuild` reutiliza la imagen local ya construida. No usa servicios externos ni datos de producción. Lint/formatter/typecheck no están configurados; no se declaran aprobados.
 
@@ -45,7 +45,7 @@ Actualmente las coordinadoras de la incubadora gestionan todo de forma manual: r
 | Generación de Excel | pandas / openpyxl |
 | Generación de PDF | WeasyPrint / ReportLab |
 | Pagos | Stripe / Mercado Pago (sandbox) — Quentli como opción institucional a futuro |
-| Ejecución | Local con Docker Compose |`r`n
+| Ejecución | Local con Docker Compose |
 
 ## 📁 Estructura del proyecto
 
@@ -118,7 +118,7 @@ alembic upgrade head        # Aplica migraciones
 uvicorn app.main:app --reload
 ```
 
-Backend corriendo en `http://localhost:8000` — docs automáticas en `http://localhost:8000/docs`.
+Backend corriendo en `http://127.0.0.1:8000` — docs automáticas en `http://127.0.0.1:8000/docs`.
 
 ### Frontend
 
@@ -156,7 +156,7 @@ docker compose up --build
 docker compose exec backend alembic upgrade head
 ```
 
-- Backend: `http://localhost:8000` (docs en `/docs`)
+- Backend: `http://127.0.0.1:8000` (docs en `/docs`)
 - Frontend: `http://localhost:5173`
 - Postgres en Docker: `127.0.0.1:5433` desde Windows/VS Code (usuario/clave definidos en `docker-compose.yml`, SSL desactivado). Entre contenedores se usa `db:5432`.
 
@@ -183,7 +183,7 @@ docker compose exec db psql -U incubadora_user -d incubadora_db  # Entrar a psql
     └── .dockerignore
 ```
 
-> El `Dockerfile` del frontend tiene dos etapas: `dev` (usada por `docker-compose.yml`, con hot-reload) y `production` (build optimizado servido por nginx, disponible para compilación local).
+> El `Dockerfile` del frontend usa Vite con recarga en caliente para desarrollo local.
 
 ## 🔐 Variables de entorno
 
@@ -200,7 +200,7 @@ STRIPE_SECRET_KEY=
 ### Frontend (`.env`)
 
 ```
-VITE_API_URL=http://localhost:8000
+VITE_API_URL=http://127.0.0.1:8000
 ```
 
 > ⚠️ Nunca commitear el `.env` real. Está incluido en `.gitignore`.
@@ -218,7 +218,7 @@ VITE_API_URL=http://localhost:8000
 - [x] Modelo de datos y migraciones
 - [x] Autenticación y autorización por rol
 - [x] Gestión de usuarios, proyectos y seguimiento con PostgreSQL
-- [x] Módulo de documentos con revisión e almacenamiento local en PostgreSQL
+- [x] Módulo de documentos con revisión y almacenamiento local en PostgreSQL
 - [x] Reportes exportables a CSV para Excel
 - [x] Constancias PDF de eventos con asistencia verificada por coordinación (sin firmas ni sellos institucionales)
 - [x] Dashboard y reportes para coordinadoras
@@ -227,8 +227,8 @@ VITE_API_URL=http://localhost:8000
 - [x] Galerías de imágenes y flyers en noticias y eventos, con ampliación, descripción accesible y almacenamiento local
 - [ ] Integración de pagos (sandbox)
 
-Consulta [documentos y anexos privados](docs/documentos.md) para configurar
-aplicar la migración y usar el flujo de revisión y correcciones.
+Consulta [documentos y anexos privados](docs/documentos.md) para conocer el
+almacenamiento local, aplicar migraciones y usar el flujo de revisión.
 
 ## 📄 Licencia
 

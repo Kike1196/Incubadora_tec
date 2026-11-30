@@ -6,10 +6,11 @@ from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session, defer
 from app.auth.security import get_current_user
+from app.access import require_department
 from app.database import get_db
 from app.document_storage import store_bytes, read_bytes
 from app.document_validation import MAX_DOCUMENT_BYTES, validate_document
-from app.models import Usuario, RolUsuario, Innovacion, Proyecto, HistorialEstatus, Evento, Inscripcion, PlaticaInnovaTec, ConvocatoriaInnovaTec, ArchivoConvocatoriaInnovaTec, EquipoInnovaTec, IntegranteInnovaTec, DocumentoInnovaTec
+from app.models import Usuario, RolUsuario, Innovacion, Proyecto, HistorialEstatus, Evento, Inscripcion, PlaticaInnovaTec, ConvocatoriaInnovaTec, ArchivoConvocatoriaInnovaTec, EquipoInnovaTec, IntegranteInnovaTec, DocumentoInnovaTec, PlantillaDiploma
 from app.modules.compartido.documents import download_response
 from app.modules.compartido.event_certificates import build_innovatec_diploma
 from app.schemas.validation import valid_text
@@ -17,10 +18,11 @@ from app.modules.compartido.services import admin, require_admin, record, fail, 
 from app.modules.compartido.mutations import save_innovation, INNOVATION_CATALOG
 from app.modules.coordinacion.mutations import save_events
 from app.schemas.portal import InnovationInput
-from app.schemas.innovatec import ConvocatoriaInput, EquipoInput, EquipoEditInput, CambioEstado, RevisionDocumento, SeguimientoInput, DiplomaInput, PlaticaInput
+from app.schemas.innovatec import ConvocatoriaInput, EquipoInput, EquipoEditInput, AsignacionDocenteInput, CambioEstado, RevisionDocumento, SeguimientoInput, DiplomaInput, DiplomaTemplateInput, PlaticaInput
 from app.modules.innovacion.services import audit, check_version, team_access, team_view, convocatoria_view, transition, file_metadata
 
-router = APIRouter(prefix="/portal/innovatec", tags=["InnovaTec local"])
+router = APIRouter(prefix="/portal/innovatec", tags=["InnovaTec local"],
+                   dependencies=[Depends(require_department('innovatec'))])
 public = APIRouter(prefix="/public/innovatec", tags=["InnovaTec público"])
 
 
@@ -37,6 +39,9 @@ def public_calls(db: Session = Depends(get_db)):
 
 @router.get('/convocatorias')
 def calls(db: Session = Depends(get_db), user: Usuario = Depends(get_current_user)):
+    if user.rol == RolUsuario.docente:
+        rows = db.scalars(select(ConvocatoriaInnovaTec).where(ConvocatoriaInnovaTec.publicada).order_by(ConvocatoriaInnovaTec.anio.desc()))
+        return [convocatoria_view(db, row) for row in rows]
     require_admin(user)
     return [convocatoria_view(db, row, True) for row in db.scalars(select(ConvocatoriaInnovaTec).order_by(ConvocatoriaInnovaTec.anio.desc()))]
 
@@ -109,8 +114,13 @@ def public_file(key: UUID, db: Session = Depends(get_db)):
 
 @router.get('/archivos/{key}')
 def private_call_file(key: UUID, db: Session = Depends(get_db), user: Usuario = Depends(get_current_user)):
-    require_admin(user)
     doc = record(db, ArchivoConvocatoriaInnovaTec, key)
+    if user.rol == RolUsuario.docente:
+        call = record(db, ConvocatoriaInnovaTec, doc.convocatoria_id)
+        if not call.publicada or not doc.vigente:
+            fail("Archivo no publicado.", 404)
+    else:
+        require_admin(user)
     return download_response(read_bytes(doc.bucket, doc.clave, doc.contenido), doc.mime, doc.nombre)
 
 
@@ -124,6 +134,8 @@ def roster(db, team, members):
         if item is None:
             item = IntegranteInnovaTec(id=uuid4(), equipo_id=team.id, diploma_estado='pendiente', vigente=True)
             db.add(item)
+        elif item.usuario_id and item.correo.strip().casefold() != member.correo.strip().casefold():
+            item.usuario_id = None
         for key, value in member.model_dump().items():
             setattr(item, key, value)
 
@@ -195,7 +207,10 @@ def register_team(payload: EquipoInput, db: Session = Depends(get_db), user: Usu
 @router.get('/equipos')
 def teams(anio: int | None = Query(None, ge=2000, le=2100), estado: Literal['inscrito','documentacion_recibida','etapa_local','acreditado','etapa_regional','etapa_nacional','no_acreditado','baja'] | None = None, etapa: Literal['Local', 'Regional', 'Nacional'] | None = None, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200), db: Session = Depends(get_db), user: Usuario = Depends(get_current_user)):
     query = select(EquipoInnovaTec).join(Innovacion, EquipoInnovaTec.innovacion_id == Innovacion.id).join(ConvocatoriaInnovaTec, EquipoInnovaTec.convocatoria_id == ConvocatoriaInnovaTec.id)
-    if not admin(user):
+    if user.rol == RolUsuario.docente:
+        assigned = select(IntegranteInnovaTec.equipo_id).where(IntegranteInnovaTec.usuario_id == user.id, IntegranteInnovaTec.tipo == 'asesor', IntegranteInnovaTec.vigente)
+        query = query.where(EquipoInnovaTec.id.in_(assigned))
+    elif not admin(user):
         query = query.where(Innovacion.user == user.id)
     if anio:
         query = query.where(ConvocatoriaInnovaTec.anio == anio)
@@ -212,6 +227,33 @@ def teams(anio: int | None = Query(None, ge=2000, le=2100), estado: Literal['ins
 def team_detail(key: UUID, db: Session = Depends(get_db), user: Usuario = Depends(get_current_user)):
     team, source = team_access(db, user, key, lock=False)
     return team_view(db, team, source, True)
+
+
+@router.get('/docentes')
+def teachers(db: Session = Depends(get_db), user: Usuario = Depends(get_current_user)):
+    require_admin(user)
+    return [{'id': str(person.id), 'nombre': person.nombre, 'correo': person.correo} for person in db.scalars(select(Usuario).where(Usuario.rol == RolUsuario.docente).order_by(Usuario.nombre))]
+
+
+@router.put('/equipos/{key}/asesores/{member_id}')
+def assign_teacher(key: UUID, member_id: UUID, payload: AsignacionDocenteInput, db: Session = Depends(get_db), user: Usuario = Depends(get_current_user)):
+    require_admin(user)
+    team = record(db, EquipoInnovaTec, key, lock=True)
+    member = record(db, IntegranteInnovaTec, member_id, lock=True)
+    if member.equipo_id != team.id or member.tipo != 'asesor' or not member.vigente:
+        fail('Selecciona un asesor docente vigente del equipo.', 422)
+    teacher = record(db, Usuario, payload.docente_id) if payload.docente_id else None
+    if teacher and teacher.rol != RolUsuario.docente:
+        fail('La cuenta seleccionada no tiene el rol DOCENTE.', 422)
+    if teacher and teacher.correo.strip().casefold() != member.correo.strip().casefold():
+        fail('El correo del asesor capturado debe coincidir con la cuenta docente.', 422)
+    if teacher and db.scalar(select(IntegranteInnovaTec.id).where(IntegranteInnovaTec.equipo_id == team.id, IntegranteInnovaTec.usuario_id == teacher.id, IntegranteInnovaTec.id != member.id).limit(1)):
+        fail('El docente ya está vinculado a este equipo.', 409)
+    previous = member.usuario_id
+    member.usuario_id = teacher.id if teacher else None
+    audit(team, user, 'asignacion_asesor_docente', integrante_id=str(member.id), usuario_anterior=str(previous) if previous else None, usuario_id=str(member.usuario_id) if member.usuario_id else None)
+    db.commit()
+    return team_view(db, team, record(db, Innovacion, team.innovacion_id), True)
 
 
 @router.put('/equipos/{key}')
@@ -329,7 +371,9 @@ def diploma(key: UUID, payload: DiplomaInput, db: Session = Depends(get_db), use
         if not any(entry.get('estado') in ('etapa_local', 'acreditado', 'etapa_regional', 'etapa_nacional') for entry in team.historial):
             fail("El diploma requiere participación en la etapa local o posterior.", 409)
         # Confirm that the institutional document can be rendered before changing its status.
-        build_innovatec_diploma(team, db.get(ConvocatoriaInnovaTec, team.convocatoria_id), source, member)
+        template = selected_diploma_template(db, team)
+        build_innovatec_diploma(team, db.get(ConvocatoriaInnovaTec, team.convocatoria_id), source, member,
+                                None if template is None else {'configuracion': template.configuracion})
     member.diploma_estado, member.diploma_fecha = payload.estado, payload.fecha
     audit(team, user, 'diploma', integrante_id=str(member.id), estado=member.diploma_estado, fecha=payload.fecha.isoformat() if payload.fecha else None)
     db.commit()
@@ -342,7 +386,9 @@ def diploma_pdf(key: UUID, db: Session = Depends(get_db), user: Usuario = Depend
     team, source = team_access(db, user, member.equipo_id, lock=False)
     if not member.vigente or member.diploma_estado not in ('generado', 'entregado'):
         fail("Coordinación debe confirmar la generación del diploma antes de descargarlo.", 409)
-    content = build_innovatec_diploma(team, db.get(ConvocatoriaInnovaTec, team.convocatoria_id), source, member)
+    template = selected_diploma_template(db, team)
+    content = build_innovatec_diploma(team, db.get(ConvocatoriaInnovaTec, team.convocatoria_id), source, member,
+                                      template=None if template is None else {'configuracion': template.configuracion})
     return download_response(content, 'application/pdf', f'diploma-innovatec-{member.id}.pdf')
 
 
@@ -367,6 +413,55 @@ def incubator_referral(key: UUID, db: Session = Depends(get_db), user: Usuario =
     return {'proyecto_id': str(project.id), 'existente': False}
 
 
+def selected_diploma_template(db, team):
+    convocatoria = db.get(ConvocatoriaInnovaTec, team.convocatoria_id)
+    if team:
+        specific = db.scalar(select(PlantillaDiploma).where(PlantillaDiploma.alcance == 'evento', PlantillaDiploma.equipo_id == team.id).order_by(PlantillaDiploma.actualizado_en.desc()))
+        if specific:
+            return specific
+    if convocatoria:
+        by_year = db.scalar(select(PlantillaDiploma).where(PlantillaDiploma.alcance == 'anio', PlantillaDiploma.anio == convocatoria.anio).order_by(PlantillaDiploma.actualizado_en.desc()))
+        if by_year:
+            return by_year
+    return db.scalar(select(PlantillaDiploma).where(PlantillaDiploma.alcance == 'global').order_by(PlantillaDiploma.actualizado_en.desc()))
+
+
+@router.get('/diploma-plantillas')
+def diploma_templates(db: Session = Depends(get_db), user: Usuario = Depends(get_current_user)):
+    require_admin(user)
+    rows = db.scalars(select(PlantillaDiploma).order_by(PlantillaDiploma.actualizado_en.desc())).all()
+    return [{'id': str(row.id), 'nombre': row.nombre, 'alcance': row.alcance, 'anio': row.anio,
+             'equipo_id': str(row.equipo_id) if row.equipo_id else None, 'configuracion': row.configuracion} for row in rows]
+
+
+@router.put('/diploma-plantillas/{key}')
+def save_diploma_template(key: UUID, payload: DiplomaTemplateInput, db: Session = Depends(get_db), user: Usuario = Depends(get_current_user)):
+    require_admin(user)
+    if payload.alcance == 'anio' and payload.anio is None:
+        fail("Selecciona el año de la plantilla.", 422)
+    if payload.alcance == 'evento' and payload.equipo_id is None:
+        fail("Selecciona el equipo o evento al que aplica la plantilla.", 422)
+    if payload.alcance != 'anio':
+        payload.anio = None
+    if payload.alcance != 'evento':
+        payload.equipo_id = None
+    if payload.equipo_id:
+        record(db, EquipoInnovaTec, payload.equipo_id)
+    row = db.scalar(select(PlantillaDiploma).where(PlantillaDiploma.id == key).with_for_update())
+    if row is None:
+        row = PlantillaDiploma(id=key)
+        db.add(row)
+    row.nombre = payload.nombre
+    row.alcance = payload.alcance
+    row.anio = payload.anio
+    row.equipo_id = payload.equipo_id
+    row.configuracion = payload.configuracion
+    row.actualizado_en = datetime.now(timezone.utc)
+    db.commit()
+    return {'id': str(row.id), 'nombre': row.nombre, 'alcance': row.alcance, 'anio': row.anio,
+            'equipo_id': str(row.equipo_id) if row.equipo_id else None, 'configuracion': row.configuracion}
+
+
 @router.get('/diplomas')
 def diploma_list(anio: int | None = Query(None, ge=2000, le=2100), estado: Literal['pendiente', 'generado', 'entregado'] | None = None, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200), db: Session = Depends(get_db), user: Usuario = Depends(get_current_user)):
     require_admin(user)
@@ -377,7 +472,7 @@ def diploma_list(anio: int | None = Query(None, ge=2000, le=2100), estado: Liter
         query = query.where(IntegranteInnovaTec.diploma_estado == estado)
     total = db.scalar(select(func.count()).select_from(query.subquery()))
     rows = db.execute(query.order_by(ConvocatoriaInnovaTec.anio.desc(), IntegranteInnovaTec.nombre).offset(offset).limit(limit)).all()
-    return {'total': total, 'items': [{**serialized(m), 'folio': t.folio, 'proyecto': p.datos['nombre'], 'anio': c.anio} for m, t, p, c in rows]}
+    return {'total': total, 'items': [{**serialized(m), 'equipo_id': str(t.id), 'folio': t.folio, 'proyecto': p.datos['nombre'], 'anio': c.anio} for m, t, p, c in rows]}
 
 
 @public.get('/platicas')

@@ -9,18 +9,28 @@ import { uid } from '../portal/data.js';
 import { registrationDate } from './metadata';
 import { DownloadRegistration } from './DownloadRegistration';
 import { RegistrationDiagnostic } from '../../modules/incubadora/Incubation.jsx';
+import Wizard from '../portal/Wizard.jsx';
+import SimplifiedRegistration from './SimplifiedRegistration.jsx';
 
 const categories = ['Convencionales', 'Discapacitados', 'Indígenas', 'Mujeres', 'Hombres', 'Total'];
 const keys = ['convencionales', 'discapacitados', 'indigenas', 'mujeres', 'hombres', 'total'];
 export function registrationSummary(record) {
   const d = record.datos;
-  return { registro_id: record.id, nombre: d['empresa.nombre'], descripcion: d['descripcion.problema']?.slice(0, 3000), producto_servicio: d['descripcion.producto']?.slice(0, 3000), especialidad: d['principal.especialidad'] || '', telefono: d['principal.telefono_celular'] || '' };
+  return { registro_id: record.id, nombre: d['proyecto.nombre'] || d['empresa.nombre'], descripcion: (d['proyecto.problema'] || d['descripcion.problema'])?.slice(0, 3000), producto_servicio: (d['proyecto.producto'] || d['descripcion.producto'])?.slice(0, 3000), especialidad: d['participante.carrera'] || d['principal.especialidad'] || '', telefono: d['participante.telefono'] || d['principal.telefono_celular'] || '' };
 }
 export function availableRegistration(data, userId, linkedId) {
   return (data.initialRegistrations || []).find(r => linkedId ? r.id === linkedId : r.user === userId && !data.projects.some(p => p.registro_id === r.id) && !data.requests.some(s => s.registro_id === r.id));
 }
 
-export function FullRegistration({ registration, person, onReady, administrative = false, readOnly = false }) {
+export function FullRegistration(props) {
+  const editableDraft = ['Borrador', 'Correcciones solicitadas'].includes(props.registration?.estatus);
+  const simplified = !props.registration || props.registration.datos?.['registro.formato'] === 'simplificado-v1' || editableDraft;
+  return simplified ? <><SimplifiedRegistration {...props} />
+    <RegistrationDiagnostic registrationId={props.registration?.id} person={props.person} readOnly={props.administrative || props.readOnly} />
+  </> : <LegacyFullRegistration {...props} />;
+}
+
+function LegacyFullRegistration({ registration, person, onReady, administrative = false, readOnly = false }) {
   const { update, downloadRegistrationFile, busy, notify } = usePortal();
   readOnly = readOnly || (!administrative && ['Pendiente', 'En revisión', 'Aprobado'].includes(registration?.estatus));
   const draftKey = `registration-draft:${administrative ? 'admin' : 'applicant'}:${person?.id || registration?.user || 'preview'}:${registration?.id || 'new'}`;
@@ -32,12 +42,15 @@ export function FullRegistration({ registration, person, onReady, administrative
   const emissionDate = registration?.datos?.['identificacion.fecha'] || registrationDate();
   const folio = registration?.datos?.['identificacion.folio'] || '';
   const [values, setValues] = useState(() => restored?.values || registration?.datos || { 'identificacion.fecha': registrationDate(), 'identificacion.numero_solicitantes': '1', 'principal.correo1': person?.correo || '' });
+  const [savedValues, setSavedValues] = useState(() => registration?.datos || {});
   const [administration, setAdministration] = useState(restored?.administration || registration?.administracion || {});
   const [files, setFiles] = useState(registration?.archivos || {});
+  const [savedFileKeys, setSavedFileKeys] = useState(() => new Set(Object.keys(registration?.archivos || {})));
   const [changes, setChanges] = useState({});
   const [error, setError] = useState('');
   const [reading, setReading] = useState(false);
   const [complete, setComplete] = useState(false);
+  const [activeStep, setActiveStep] = useState(() => Math.max(0, Math.min(registration?.wizard_step || 0, 30)));
   useEffect(() => {
     if (!dirty || readOnly) return;
     const saved = writeDraft(draftKey, { values, administration, pendingFiles: !!Object.keys(changes).length || !!restored?.pendingFiles });
@@ -98,25 +111,42 @@ export function FullRegistration({ registration, person, onReady, administrative
       setFiles(prev => ({ ...prev, [key]: item })); setChanges(prev => ({ ...prev, [key]: item })); setComplete(false); onReady?.(null);
     } catch { setError('No se pudo leer el anexo.'); } finally { setReading(false); }
   }
-  async function save(event) {
-    event.preventDefault(); setError('');
-    for (const input of event.currentTarget.querySelectorAll('input[type="tel"]:not(:disabled)')) {
+  async function saveRegistration(finish = false, wizardStep = activeStep) {
+    setError('');
+    const form = document.getElementById('initial-registration-form');
+    for (const input of form?.querySelectorAll('input[type="tel"]:not(:disabled)') || []) {
       const message = phoneError(input.value);
       input.setCustomValidity(message);
-      if (message) { input.focus(); input.reportValidity(); return; }
+      if (message) { input.focus(); input.reportValidity(); return false; }
     }
-    const finish = event.nativeEvent.submitter?.value === 'Pendiente';
     recordId.current ||= uid();
     const datos = Object.fromEntries(Object.entries(values).filter(([k]) => !['identificacion.folio', 'identificacion.fecha'].includes(k) && (!k.startsWith('socio_') || participants.some(p => k.startsWith(`${p}.`)))));
-    const payload = { id: recordId.current, user: person?.id || registration?.user, datos, administracion: administrative ? administration : {}, archivos: Object.fromEntries(Object.entries(changes).filter(([k]) => participants.some(p => k.startsWith(`${p}.`)))), estatus: finish ? 'Pendiente' : 'Borrador' };
-    if (!await update('initialRegistrations', payload)) return;
+    const payload = { id: recordId.current, user: person?.id || registration?.user, datos, administracion: administrative ? administration : {}, archivos: Object.fromEntries(Object.entries(changes).filter(([k]) => participants.some(p => k.startsWith(`${p}.`)))), estatus: finish ? 'Pendiente' : 'Borrador', wizard_step: wizardStep };
+    if (!await update('initialRegistrations', payload)) return false;
+    setSavedValues(values);
+    setSavedFileKeys(previous => new Set([...previous, ...Object.keys(changes)]));
     removeDraft(draftKey); removeDraft(previousDraftKey.current);
     setDirty(false); setDraftWarning(''); setRestored(null);
     setChanges({}); setComplete(payload.estatus === 'Pendiente');
     notify(administrative ? 'Revisión guardada.' : finish ? 'Registro enviado. Coordinación revisará tus datos y anexos.' : 'Borrador guardado. Puedes continuar después.');
     if (!administrative) onReady?.(null);
+    return true;
   }
-  return <><Form onSubmit={save} className="form-stack" data-unsaved={dirty || reading ? 'true' : undefined}>
+  async function save(event) {
+    event.preventDefault();
+    return saveRegistration(event.nativeEvent.submitter?.value === 'Pendiente');
+  }
+  function sectionComplete(section) {
+    if (section.id === 'review_block' || section.id === 'control') return true;
+    const saved = key => String(values[key] ?? '').trim() !== '' && String(values[key] ?? '') === String(savedValues[key] ?? '');
+    if (section.id === 'socio') return count === 1 || participants.slice(1).every(personKey => section.fields.filter(field => field.required).every(field => saved(`${personKey}.${field.key}`)));
+    if (section.id === 'empleos') return ['actuales', 'generar'].every(row => keys.every(key => saved(`empleos.${row}.${key}`)));
+    if (section.id === 'requisitos') return participants.every(personKey => spec.documents.every(doc => savedFileKeys.has(`${personKey}.${doc.key}`)));
+    return section.fields.filter(field => field.required && !field.admin).every(field => saved(`${section.id}.${field.key}`));
+  }
+  const wizardSections = registrationSections(spec);
+  const wizardSteps = administrative ? wizardSections : [...wizardSections, { id: 'resumen', title: 'Revisión y envío', summary: true }];
+  return <><Form id="initial-registration-form" onSubmit={save} className="form-stack" data-unsaved={dirty || reading ? 'true' : undefined}>
     <Panel title="MODELO DE INCUBACIÓN DE EMPRESAS DEL SNEST">
       <p>PROCESO DE PRE-INCUBACIÓN · PROCEDIMIENTO DE CONTACTO INICIAL</p>
       <h2>FORMATO DE REGISTRO</h2><p>Código: {spec.code} · Revisión: {spec.revision} · Fecha de emisión: {emissionDate.split('-').reverse().join('/')}</p>
@@ -134,7 +164,10 @@ export function FullRegistration({ registration, person, onReady, administrative
       {registration?.estatus === 'Aprobado' && <p>Coordinación aprobó el registro. Ya puedes continuar con el proyecto.</p>}
       {!!registration?.historial?.length && <details><summary>Historial de revisión</summary><Table headings={['Fecha', 'Responsable', 'Estado', 'Observaciones']}>{registration.historial.map((h, i) => <tr key={i}><td>{new Date(h.fecha).toLocaleString('es-MX')}</td><td>{h.nombre}</td><td>{h.estatus}</td><td>{h.observaciones || '—'}</td></tr>)}</Table></details>}
     </Panel>
-    {registrationSections(spec).map(section => {
+    <Wizard initialStep={activeStep} onStepChange={setActiveStep} busy={busy || reading} onSaveDraft={!administrative ? ({ step, nextStep }) => saveRegistration(false, nextStep ?? step) : undefined}
+      finalActions={!readOnly && <div className="form-actions">{administrative ? <button type="submit" className="button" disabled={busy}>Guardar revisión</button> : <><button type="submit" className="button secondary" value="Borrador" formNoValidate disabled={busy || reading}>Guardar borrador</button><button type="submit" className="button" value="Pendiente" disabled={busy || reading || !wizardSections.every(sectionComplete)}>Enviar a revisión</button></>}</div>}
+      steps={wizardSteps.map(section => ({ id: section.layoutKey || section.id, title: section.title, complete: section.summary ? wizardSections.every(sectionComplete) : sectionComplete(section), content: (() => {
+      if (section.summary) return <Panel title="Revisa tu registro"><p>Confirma que los datos del responsable, proyecto, socios, descripción y anexos estén correctos antes de enviar.</p><dl><div><dt>Proyecto</dt><dd>{values['empresa.nombre'] || 'Pendiente'}</dd></div><div><dt>Responsable</dt><dd>{[values['principal.nombre'], values['principal.apellido']].filter(Boolean).join(' ') || person?.nombre || 'Pendiente'}</dd></div><div><dt>Problema o necesidad</dt><dd>{values['descripcion.problema'] || 'Pendiente'}</dd></div><div><dt>Producto o servicio</dt><dd>{values['descripcion.producto'] || 'Pendiente'}</dd></div><div><dt>Integrantes registrados</dt><dd>{count}</dd></div><div><dt>Anexos requeridos</dt><dd>{Object.keys(files).filter(key => participants.some(personKey => key.startsWith(`${personKey}.`))).length} de {participants.length * spec.documents.length}</dd></div></dl><p className="helper">Puedes volver a cualquier paso completado para corregir la información. El envío queda sujeto a revisión de coordinación.</p></Panel>;
       if (section.id === 'review_block') return <Panel key={section.layoutKey} title={section.title}>
         <p><strong>Corresponde a:</strong> {section.scope}.</p>
         <p className="helper">Uso exclusivo de coordinación. Ubicación correspondiente a la página {section.prefix.split('_').pop()} del formato Word original.</p>
@@ -157,9 +190,8 @@ export function FullRegistration({ registration, person, onReady, administrative
       if (section.id === 'empleos') return <Panel key={section.id} title={section.title}><p className="helper">Las categorías pueden superponerse. Indica el total de personas de cada fila, sin sumar las categorías.</p><Table headings={['Puestos', ...categories]}>{[['actuales', 'Actuales'], ['generar', 'Por generar'], ['total', 'Total']].map(([row, label]) => <tr key={row}><th>{label}</th>{keys.map((col, i) => <td key={col}><input aria-label={`${label}: ${categories[i]}`} type="number" min="0" step="1" required name={`empleos.${row}.${col}`} value={values[`empleos.${row}.${col}`] ?? ''} readOnly={row === 'total'} disabled={busy || reading || readOnly || administrative} onChange={e => change(`empleos.${row}.${col}`, e.target.value)} style={{ width: '6rem' }} /></td>)}</tr>)}</Table></Panel>;
       if (section.id === 'requisitos') return <Panel key={section.id} title={section.title}><p>Anexa la documentación del responsable y de cada socio. PDF, PNG o JPG; hasta 2 MB por archivo y 20 MB por registro.</p>{participants.map(personKey => <fieldset key={personKey}><legend>{personKey === 'principal' ? 'Solicitante principal' : `Socio ${personKey.split('_')[1]}`}</legend>{spec.documents.map(doc => { const key = `${personKey}.${doc.key}`; return <div className="form-stack" key={key}><strong>{doc.label}</strong>{files[key] && <span>{files[key].name} {registration?.archivos?.[key] && <button type="button" className="text-button" onClick={() => downloadRegistrationFile(registration.id, key, files[key].name)}>Descargar</button>}</span>}{!readOnly && !administrative && <input aria-label={`${personKey}: ${doc.label}`} type="file" accept=".pdf,.png,.jpg,.jpeg" disabled={reading || busy} onChange={e => attach(key, e.target.files[0])} />}{control({ key, label: 'Revisó', type: 'text' }, 'revision', true)}</div>; })}<p>Formulario de registro de contacto inicial (DGEST-MIdE-CI-F-01): este registro en línea.</p>{control({ key: `${personKey}.formulario`, label: 'Revisó el formulario', type: 'text' }, 'revision', true)}</fieldset>)}</Panel>;
       return <Panel key={section.layoutKey || section.id} title={section.title}>{section.admin && <p className="helper">Uso exclusivo de coordinación.</p>}{section.id === 'estratificacion' && <Table headings={['Tamaño', 'Industria', 'Comercio', 'Servicios']}><tr><td>Micro Empresa</td><td>0–10</td><td>0–10</td><td>0–10</td></tr><tr><td>Pequeña Empresa</td><td>11–50</td><td>11–30</td><td>11–50</td></tr><tr><td>Mediana Empresa</td><td>51–250</td><td>31–100</td><td>51–100</td></tr></Table>}<div className="form-grid">{section.fields.map(f => control(f, section.id, section.admin))}</div></Panel>;
-    })}
+      })() }))} />
     {error && <p className="error" role="alert">{error}</p>}
-    {!readOnly && <div className="form-actions">{administrative ? <button className="button" disabled={busy}>Guardar revisión</button> : <><button className="button secondary" value="Borrador" formNoValidate disabled={busy || reading}>Guardar borrador</button><button className="button" value="Pendiente" disabled={busy || reading}>Enviar a revisión</button></>}</div>}
     {complete && !administrative && <p className="info-box">Registro enviado a revisión.</p>}
   </Form><RegistrationDiagnostic registrationId={registration?.id || recordId.current} person={person} readOnly={administrative || readOnly} /></>;
 }

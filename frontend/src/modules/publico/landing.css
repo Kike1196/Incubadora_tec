@@ -72,10 +72,10 @@
 .editorial-home .editorial-lead { max-width:450px; font-size:16px; line-height:1.9; margin-bottom:32px; }
 .editorial-home .editorial-hero-copy a { color:var(--color-surface); font-size:13px; }
 .editorial-home .editorial-hero-copy .button { background:var(--color-surface); color:var(--color-primary); border-color:var(--color-surface); border-radius:0; }
-.editorial-home .editorial-poster { display:flex; flex-direction:column; justify-content:center; align-items:center; padding:24px; background:var(--color-paper); text-align:center; min-width:0; }
-.editorial-home .editorial-poster .brand-full { width:100%; max-width:560px; }
-.editorial-home .editorial-poster p { color:var(--color-primary); font-size:13px; }
-.editorial-home .editorial-poster span { color:var(--color-muted); font-size:11px; }
+.editorial-home .editorial-poster { display:flex; flex-direction:column; justify-content:center; align-items:center; padding:28px; background:var(--color-primary); border:16px solid var(--color-primary-dark); text-align:center; min-width:0; }
+.editorial-home .editorial-poster .brand-full { width:100%; max-width:620px; background:var(--color-surface); border-radius:2px; box-shadow:0 18px 48px rgb(43 43 46 / 18%); }
+.editorial-home .editorial-poster p { color:var(--color-surface); font-size:13px; margin:18px 0 0; }
+.editorial-home .editorial-poster span { color:var(--color-primary-soft); font-size:11px; }
 .editorial-home h2 { font-size:clamp(34px,4vw,52px); line-height:1.1; }
 .editorial-home .programs { padding-block:80px; }
 .editorial-home .program-grid { grid-template-columns:1fr; gap:0; margin-top:40px; }

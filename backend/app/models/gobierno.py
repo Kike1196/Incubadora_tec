@@ -7,9 +7,13 @@ from app.database import Base
 
 class PerfilAcceso(Base):
     __tablename__ = 'perfiles_acceso'
-    __table_args__ = (CheckConstraint("perfil IN ('asesor','administrador','sin_perfil')", name='ck_perfil_acceso'),)
+    __table_args__ = (
+        CheckConstraint("perfil IN ('asesor','administrador','sin_perfil')", name='ck_perfil_acceso'),
+        CheckConstraint("departamento IN ('incubadora','innovatec','institucional')", name='ck_perfil_departamento'),
+    )
     usuario_id = Column(UUID(as_uuid=True), ForeignKey('usuarios.id'), primary_key=True)
     perfil = Column(String(20), nullable=False)
+    departamento = Column(String(20), nullable=False, default='incubadora', server_default='incubadora')
     version = Column(Integer, nullable=False, default=1, server_default='1')
     historial = Column(JSON, nullable=False, default=list, server_default='[]')
 

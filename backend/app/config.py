@@ -18,12 +18,16 @@ class Settings(BaseSettings):
     # Pagos
     stripe_secret_key: str = ""
     demo_payments_enabled: bool = False
+    payment_account_number: str = ""
+    payment_account_holder: str = ""
+    payment_bank_name: str = ""
 
     # CORS - dominios permitidos, separados por coma
-    cors_origins: str = "http://localhost:5173"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     class Config:
         env_file = ".env"
+        extra = "ignore"
 
 
 settings = Settings()

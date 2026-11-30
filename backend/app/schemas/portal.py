@@ -27,9 +27,10 @@ class ProjectInput(RequestInput):
 class UserInput(RequestInput):
     nombre: Name
     correo: Email
-    rol: Literal["admin", "estudiante", "externo"]
+    rol: Literal["admin", "estudiante", "externo", "docente"]
     especialidad: str = Field(default="", max_length=160)
     password: str | None = None
+    departamento: Literal["incubadora", "innovatec", "institucional"] | None = None
 
     @field_validator("password")
     @classmethod
@@ -56,11 +57,18 @@ class EventInput(RequestInput):
     nombre: Name
     descripcion: Description
     tipo: Name
+    departamento: Literal["incubadora", "innovatec"] | None = None
     fecha: date
     hora: time
     cupo: StrictInt = Field(ge=1, le=10000)
     precio: Decimal = Field(ge=0, le=100000, decimal_places=2)
+    cuenta_pago: str = Field(default="", max_length=100)
+    titular_pago: str = Field(default="", max_length=160)
+    banco_pago: str = Field(default="", max_length=160)
     modalidad: Literal["Presencial", "En línea", "Híbrida"]
+    sede: str = Field(default="", max_length=300)
+    emite_certificado: bool = False
+    plantilla_certificado_id: UUID | None = None
     estatus: Literal["Activo", "Pendiente", "Inactivo"]
 
     @field_validator("precio", mode="before")
@@ -121,6 +129,7 @@ class InitialFormInput(RequestInput):
     administracion: dict[str, str] = Field(default_factory=dict)
     archivos: dict[str, dict | None] = Field(default_factory=dict)
     estatus: Literal["Borrador", "Pendiente"] = "Borrador"
+    wizard_step: StrictInt = Field(default=0, ge=0, le=30)
 
 
 class RegistrationReviewInput(RequestInput):

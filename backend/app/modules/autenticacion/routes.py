@@ -13,8 +13,8 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/registro", response_model=UsuarioOut, status_code=status.HTTP_201_CREATED)
 def registrar_usuario(datos: UsuarioCreate, db: Session = Depends(get_db)):
-    if datos.rol == RolUsuario.admin:
-        raise HTTPException(status_code=403, detail="Solo una coordinadora puede crear otra cuenta administrativa.")
+    if datos.rol not in (RolUsuario.estudiante, RolUsuario.externo):
+        raise HTTPException(status_code=403, detail="El rol docente y el rol coordinador se asignan desde administración.")
     datos.correo = datos.correo.lower()
     datos.nombre = datos.nombre.strip()
     if not datos.nombre:

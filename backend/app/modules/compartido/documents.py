@@ -61,6 +61,8 @@ class DocumentReview(RequestInput):
 def review_document(key: UUID, payload: DocumentReview, db: Session = Depends(get_db),
                     user: Usuario = Depends(get_current_user)):
     require_admin(user)
+    doc = record(db, Documento, key)
+    project_access(db, user, doc.proyecto_id)
     doc = record(db, Documento, key, lock=True)
     if not doc.vigente or doc.estatus != payload.estatus_anterior or doc.estatus == payload.estatus:
         fail("El documento cambió. Actualiza los datos antes de continuar.", 409)
