@@ -341,7 +341,7 @@ The persistence layer is modeled in `backend/database/schema.sql` targeting MySQ
    - Anyone on the network can invoke endpoints to delete projects (`DELETE /api/eliminarProyecto/:id`), delete users (`DELETE /api/usuarios/:id`), or elevate roles (`POST /api/roles`).
    - `JWT_SECRET` exists as dead configuration.
 3. **Database Secrets in Version Control**:
-   - Production database credentials were documented in configuration files (as detailed in `GUIA_DESPLIEGUE_Y_MEJORAS.md`).
+   - Production database credentials must be kept in secret-managed environment variables, never in tracked files.
 4. **Stored Cross-Site Scripting (XSS)**:
    - Text fields (`descripcion`, `notas`, `hitos`) are stored without server-side HTML sanitization and rendered on the frontend using DOM `innerHTML`, allowing persistent XSS.
 
