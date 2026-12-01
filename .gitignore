@@ -1,7 +1,6 @@
 # Entornos
 backend/venv/
 backend/.env
-backend/.env.example
 frontend/node_modules/
 frontend/dist/
 frontend/.env
