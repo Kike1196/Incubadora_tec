@@ -2,7 +2,6 @@
 .local/
 backend/venv/
 backend/.env
-backend/.env.example
 node_modules/
 frontend/dist/
 frontend/.test-browser-*/
