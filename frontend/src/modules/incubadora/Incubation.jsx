@@ -21,7 +21,7 @@ const progressStates = { pendiente: 'Pendiente', en_curso: 'En curso', cumplido:
 const options = values => values.map(value => <option key={value}>{value}</option>);
 const feedback = (remote, action) => <>{remote?.error && <p role="alert" className="error">{remote.error}</p>}{action?.error && <p role="alert" className="error">{action.error}</p>}{action?.notice && <p role="status" className="notice">{action.notice}</p>}</>;
 
-function SimplifiedRegistrationForm() {
+export function SimplifiedRegistrationForm({ onRegistered }) {
   const { user } = usePortal();
   const config = useRemote('/public/incubadora/configuracion');
   const action = useAction();
@@ -102,7 +102,10 @@ function SimplifiedRegistrationForm() {
       async () => (await api.post(`/portal/incubadora/registro/${identity.current}`, payload)).data,
       'Proyecto registrado. Conserva el folio y continúa desde Proyectos.',
     );
-    if (result) setCurrent(result);
+    if (result) {
+      setCurrent(result);
+      onRegistered?.(result);
+    }
   }
 
   if (current) return <Panel title="Registro confirmado"><p role="status">Proyecto registrado. Folio: {current.proyecto_id}</p><Link to={`/incubadora/proyectos/${current.proyecto_id}`}>Consultar mi expediente</Link><button className="button secondary" onClick={() => action.run(() => downloadAsset(`/portal/incubadora/diagnosticos/${current.id}/registro.pdf`, 'registro-diagnostico.pdf'), 'Registro PDF descargado.')}>Exportar PDF</button>{feedback(null, action)}</Panel>;

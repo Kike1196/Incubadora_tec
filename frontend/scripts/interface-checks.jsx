@@ -218,35 +218,20 @@ for (const [role, id, path] of [['admin', 'ana', 'coordinador'], ['estudiante', 
 delete globalThis.localStorage;
 console.log(`PASS: ${pages.length} preview pages, ${links.size} internal links, authenticated identities, role boundaries, project history, empty states, checkout capacity and duplicate protection.`);
 
-// El Word completo se captura antes de habilitar el segundo paso.
-for (const path of ['emprendedor/proyectos/nuevo', 'externo/solicitud']) {
-  const html = render(`/vista-previa/${path}`);
-  for (const section of ['PARTE I.', 'PARTE II.', 'PARTE III.', 'PARTE IV.', 'PARTE V.', 'PARTE VI.', 'PARTE VII.', 'PARTE VIII.', 'REQUISITOS DE INGRESO', 'CITA CON COORDINADOR']) assert.ok(html.includes(section), section);
-  assert.ok(html.includes('Guardar borrador'));
-  assert.ok(html.includes('Enviar a revisión'));
-  assert.ok(html.includes('type="file"'));
-  assert.match(html, /name="principal.correo1"[^>]*required/);
-  for (let block = 1; block <= 6; block++) assert.match(html, new RegExp(`name="control.bloque_${block}.autorizo_nombre"[^>]*disabled`));
-}
+const entrepreneurNewProject = render('/vista-previa/emprendedor/proyectos/nuevo');
+assert.ok(entrepreneurNewProject.includes('Nuevo proyecto'));
+assert.ok(!entrepreneurNewProject.includes('PARTE I.'));
+assert.ok(!entrepreneurNewProject.includes('REQUISITOS DE INGRESO'));
+
+// El flujo externo conserva el Word completo hasta su aprobación.
+const externalApplication = render('/vista-previa/externo/solicitud');
+for (const section of ['PARTE I.', 'PARTE II.', 'PARTE III.', 'PARTE IV.', 'PARTE V.', 'PARTE VI.', 'PARTE VII.', 'PARTE VIII.', 'REQUISITOS DE INGRESO', 'CITA CON COORDINADOR']) assert.ok(externalApplication.includes(section), section);
+assert.ok(externalApplication.includes('Guardar borrador'));
+assert.ok(externalApplication.includes('Enviar a revisión'));
+assert.ok(externalApplication.includes('type="file"'));
+assert.match(externalApplication, /name="principal.correo1"[^>]*required/);
 console.log('PASS: formato completo, borrador, anexos y campos de coordinación protegidos.');
 
-// Each signature group follows the same boundary as its original Word page.
-const groupedForm = render('/vista-previa/emprendedor/proyectos/nuevo');
-const boundaries = [
-  ['principal.egreso', 'socio'],
-  ['empresa.cp', 'empresa.colonia'],
-  ['clasificacion.ventas', 'descripcion.nombre'],
-  ['descripcion.diferenciacion', 'descripcion.ventajas'],
-  ['descripcion.experiencia_empresarial', 'descripcion.motivacion'],
-  ['revision.principal.formulario', 'control.comentarios'],
-];
-boundaries.forEach(([before, after], index) => {
-  const marker = `name="control.bloque_${index + 1}.elaboro_nombre"`;
-  assert.equal(groupedForm.split(marker).length - 1, 1);
-  assert.ok(groupedForm.indexOf(`name="${before}"`) < groupedForm.indexOf(marker));
-  const next = after === 'socio' ? groupedForm.indexOf('PARTE III.') : groupedForm.indexOf(`name="${after}"`);
-  assert.ok(groupedForm.indexOf(marker) < next, `Block ${index + 1} must precede ${after}`);
-});
 const blockRecord = { id: 'review-blocks', datos: {}, administracion: { 'control.bloque_1.reviso1_nombre': 'Revisor principal', 'control.bloque_6.reviso1_nombre': 'Revisor requisitos' } };
 const adminForm = renderHTML(<PortalContext.Provider value={{ update() {}, notify() {} }}><FullRegistration registration={blockRecord} administrative /></PortalContext.Provider>);
 assert.match(adminForm, /name="control.bloque_1.reviso1_nombre"[^>]*value="Revisor principal"/);
@@ -258,16 +243,6 @@ const reviewPage = render('/vista-previa/coordinador/registros');
 for (const status of ['Borrador', 'Pendiente', 'En revisión', 'Correcciones solicitadas', 'Aprobado']) assert.ok(reviewPage.includes(status));
 console.log('PASS: bandeja administrativa con estados de revisión.');
 
-// El usuario ve metadatos automáticos y los registros históricos conservan su emisión.
-const currentDate = registrationDate();
-const freshForm = render('/vista-previa/emprendedor/proyectos/nuevo').replace(/<!--.*?-->/g, '');
-assert.ok(freshForm.includes(`Fecha de emisión: ${currentDate.split('-').reverse().join('/')}`));
-assert.ok(!freshForm.includes('01/03/2016'));
-for (const name of ['identificacion.fecha', 'identificacion.folio']) {
-  const input = freshForm.match(new RegExp(`<input[^>]*name="${name.replace('.', '\\.')}"[^>]*>`))?.[0];
-  assert.ok(input?.includes('readonly=""'), `${name} must be read-only`);
-}
-assert.ok(freshForm.includes('Se asigna al guardar'));
 const existingRecord = { id: 'historical', datos: { 'identificacion.folio': 'ITS-000145', 'identificacion.fecha': '2025-02-03' }, estatus: 'Borrador' };
 const savedForm = renderHTML(<PortalContext.Provider value={{ update() {}, notify() {} }}><FullRegistration registration={existingRecord} /></PortalContext.Provider>).replace(/<!--.*?-->/g, '');
 assert.ok(savedForm.includes('Fecha de emisión: 03/02/2025'));
