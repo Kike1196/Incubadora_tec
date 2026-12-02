@@ -185,6 +185,7 @@ def register_project(key: UUID, payload: RegistroProyectoInput, db: Session = De
     project = db.get(Proyecto, key)
     diagnosis_id = uuid5(NAMESPACE_URL, f'enlaces-its:diagnostico:{key}')
     body = payload.model_dump(exclude={'nombre', 'producto_servicio'})
+    body['producto_servicio'] = payload.producto_servicio
     body['proyecto_id'] = key
     data = DiagnosticoInput.model_validate(body)
     if project:

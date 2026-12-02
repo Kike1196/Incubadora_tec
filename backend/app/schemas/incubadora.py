@@ -59,11 +59,21 @@ class DiagnosticoInput(VersionInput):
     tipo_usuario: Literal['alumno', 'docente', 'egresado', 'público externo']
     carrera: str = Field(default='', max_length=160)
     semestre: StrictInt | None = Field(default=None, ge=1, le=20)
+    institucion: str = Field(default='', max_length=180)
+    socios: StrictBool = False
+    numero_integrantes: StrictInt = Field(default=0, ge=0, le=1000)
     perfil: Literal['idea de negocio', 'proyecto académico', 'negocio digital', 'emprendimiento', 'público externo']
     etapa: Literal['antes de vender o formalizar', 'vendiendo o formalizado']
+    giro: str = Field(default='', max_length=120)
+    etapa_proyecto: Literal['idea', 'prototipo', 'validacion con clientes', 'ya opera o vende'] | None = None
     descripcion: Description
+    producto_servicio: str = Field(default='', max_length=3000)
+    clientes_principales: str = Field(default='', max_length=3000)
+    diferencia: str = Field(default='', max_length=3000)
+    objetivo_incubacion: str = Field(default='', max_length=3000)
+    otro_necesidad: str = Field(default='', max_length=3000)
     estado_actual: Literal['idea', 'negocio ya iniciado']
-    necesidades: list[Literal['cliente / mercado / validación', 'estrategia comercial / ventas', 'cómo iniciar / modelo de negocio', 'legal / SAT / marca', 'seguimiento / mentoría', 'costos / precios', 'financiamiento', 'tecnología']] = Field(min_length=1, max_length=8)
+    necesidades: list[Literal['cliente / mercado / validación', 'estrategia comercial / ventas', 'cómo iniciar / modelo de negocio', 'legal / SAT / marca', 'seguimiento / mentoría', 'costos / precios', 'financiamiento', 'tecnología', 'Otro']] = Field(min_length=1, max_length=9)
     canal_llegada: Literal['recomendación', 'proyecto escolar', 'redes sociales', 'Día de Enlaces', 'plática', 'visita a salón', 'InnovaTec', 'otro']
     proyecto_pausado: StrictBool
     motivo_pausa: str = Field(default='', max_length=3000)

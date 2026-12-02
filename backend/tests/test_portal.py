@@ -598,7 +598,21 @@ class PortalTest(unittest.TestCase):
         self.assertEqual(stats['actividades_completadas'], 1)
         self.request('GET', '/portal/incubadora/indicadores?desde=2026-02-02&hasta=2026-01-01', token=coordinator, status=422)
         public_id = str(uuid4())
-        registration = {**diagnosis, 'proyecto_id': None, 'nombre': 'Registro simplificado temporal', 'producto_servicio': 'Servicio de prueba'}
+        registration = {
+            **diagnosis,
+            'proyecto_id': None,
+            'nombre': 'Registro simplificado temporal',
+            'producto_servicio': 'Servicio de prueba',
+            'institucion': 'Instituto Tecnológico de Saltillo',
+            'socios': True,
+            'numero_integrantes': 3,
+            'giro': 'Servicios',
+            'etapa_proyecto': 'validacion con clientes',
+            'clientes_principales': 'Estudiantes y egresados',
+            'diferencia': 'Atención inicial breve y seguimiento',
+            'objetivo_incubacion': 'Validar y formalizar el proyecto',
+            'otro_necesidad': '',
+        }
         self.request('POST', f'/portal/incubadora/registro/{public_id}', registration, coordinator, status=403)
         with ThreadPoolExecutor(2) as pool:
             results = list(pool.map(lambda _: self.request('POST', f'/portal/incubadora/registro/{public_id}', registration, token, status=201), range(2)))

@@ -15,7 +15,19 @@ def build_diagnostic_pdf(diagnostic, owner, name):
     title = ParagraphStyle('diagnostic-title', fontName='Times-Bold', fontSize=20, leading=25, spaceAfter=18, textColor=colors.HexColor('#700020'))
     paragraph = lambda value: Paragraph(escape(str(value)).replace('\n', '<br/>'), style)
     logo = Path(__file__).resolve().parents[2] / 'assets' / 'enlaces-institucionales.jpeg'
-    labels = {'telefono': 'Teléfono', 'tipo_usuario': 'Tipo de usuario', 'carrera': 'Carrera', 'semestre': 'Semestre', 'perfil': 'Perfil del proyecto', 'etapa': 'Etapa', 'descripcion': 'Idea o negocio y situación actual', 'estado_actual': 'Estado actual', 'necesidades': 'Necesidades', 'canal_llegada': 'Canal de llegada', 'proyecto_pausado': '¿Ha pausado un proyecto?', 'motivo_pausa': 'Motivo de pausa', 'frecuencia': 'Frecuencia de seguimiento', 'modalidad': 'Modalidad de asesoría'}
+    labels = {
+        'telefono': 'Teléfono', 'tipo_usuario': 'Tipo de usuario', 'institucion': 'Institución',
+        'carrera': 'Carrera / profesión', 'socios': '¿Participa con socios o equipo?',
+        'numero_integrantes': 'Número de integrantes', 'giro': 'Giro',
+        'etapa_proyecto': 'Etapa actual', 'descripcion': 'Problema o necesidad',
+        'clientes_principales': 'Clientes principales', 'diferencia': 'Diferencia frente a otras opciones',
+        'producto_servicio': 'Producto o servicio', 'necesidades': 'Necesidades de apoyo',
+        'otro_necesidad': 'Otra necesidad',
+        'objetivo_incubacion': 'Objetivo principal', 'estado_actual': 'Estado actual',
+        'canal_llegada': 'Canal de llegada', 'proyecto_pausado': '¿Ha pausado un proyecto?',
+        'motivo_pausa': 'Motivo de pausa', 'frecuencia': 'Frecuencia de seguimiento',
+        'modalidad': 'Modalidad de asesoría',
+    }
     rows = [[paragraph('Nombre'), paragraph(owner.nombre)], [paragraph('Correo'), paragraph(owner.correo)], [paragraph('Proyecto'), paragraph(name)]]
     for key, label in labels.items():
         value = diagnostic.datos.get(key)
