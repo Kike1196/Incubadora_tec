@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import api from '../../shared/api/client.js';
 import { usePortal } from '../../shared/portal/PortalContext.jsx';
 import { usePortalRoute } from '../../shared/portal/PortalLayout.jsx';
@@ -25,12 +25,15 @@ function routeTitle(value) {
 
 export default function RouteWorkspace() {
   const { id } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedSection = searchParams.get('seccion');
+  const section = sections.some(([key]) => key === requestedSection) ? requestedSection : 'diagnostico';
   const remote = useRemote(`/portal/incubadora/proyectos/${id}/ruta-emprendedora`, Boolean(id));
   const action = useAction();
   const portal = usePortal();
   const { role, base, userId } = usePortalRoute();
   const staff = role === 'admin' || portal.user?.perfil === 'asesor';
-  const [route, setRoute] = useState(null), [section, setSection] = useState('diagnostico');
+  const [route, setRoute] = useState(null);
   const [data, setData] = useState({}), [dirty, setDirty] = useState(false), [saving, setSaving] = useState(false), [saveError, setSaveError] = useState('');
   const [calc, setCalc] = useState(emptyMoney), [answers, setAnswers] = useState({ depende_tecnologia: false, requiere_validacion_tecnica: false, activo_protegible: false });
   const [classification, setClassification] = useState({ tipo_proyecto: '', razon: '' });
@@ -180,7 +183,7 @@ export default function RouteWorkspace() {
     {(remote.error || action.error || saveError) && <p role="alert" className="error">{remote.error || action.error || saveError}</p>}
     {(action.notice || saving) && <p role="status" className="notice">{saving ? 'Guardando avance…' : action.notice}</p>}
     <nav className="route-tabs" aria-label="Secciones de la ruta">
-      {sections.map(([key, label]) => <button type="button" key={key} className={section === key ? 'active' : ''} aria-current={section === key ? 'step' : undefined} onClick={() => setSection(key)}>{label}</button>)}
+      {sections.map(([key, label]) => <button type="button" key={key} className={section === key ? 'active' : ''} aria-current={section === key ? 'step' : undefined} onClick={() => setSearchParams(current => { const next = new URLSearchParams(current); next.set('seccion', key); return next; }, { replace: true })}>{label}</button>)}
     </nav>
 
     {section === 'diagnostico' && <Panel title="Diagnóstico del proyecto"><p>Cuéntanos el problema, quién lo vive y qué esperas validar. El avance se guarda automáticamente mientras escribes.</p><Form className="form-stack route-fields" onSubmit={event => { event.preventDefault(); setDirty(true); }}>

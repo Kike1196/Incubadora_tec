@@ -222,6 +222,9 @@ const entrepreneurNewProject = render('/vista-previa/emprendedor/proyectos/nuevo
 assert.ok(entrepreneurNewProject.includes('Nuevo proyecto'));
 assert.ok(!entrepreneurNewProject.includes('PARTE I.'));
 assert.ok(!entrepreneurNewProject.includes('REQUISITOS DE INGRESO'));
+const entrepreneurProject = render('/vista-previa/emprendedor/proyectos/ecopack');
+assert.ok(entrepreneurProject.includes('Calculadora'));
+assert.ok(entrepreneurProject.includes('href="/vista-previa/emprendedor/proyectos/ecopack/ruta?seccion=economia"'));
 
 // El flujo externo conserva el Word completo hasta su aprobación.
 const externalApplication = render('/vista-previa/externo/solicitud');
