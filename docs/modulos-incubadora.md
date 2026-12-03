@@ -81,6 +81,13 @@ actualizadas del backend y ejecutar `alembic upgrade head`. La migración
 `073dc19b5210` añade los campos de asistencia y conserva las inscripciones previas
 sin asistencia confirmada. En Docker, reconstruir backend incorpora ReportLab.
 
+El historial de Incubadora y el de Enlaces comparten la base y se unen en la
+migración `d9f4b7a261ce`. En Neon, respaldar la base antes de aplicar la revisión
+combinada; ejecutar `python production_start.py migrate` aplica las migraciones
+pendientes sin iniciar el servidor. Para una actualización temporal en Render
+sin Shell, el comando de inicio `python production_start.py migrate-and-start`
+ejecuta primero las migraciones y después inicia la aplicación.
+
 Para comprobar el despliegue, `./scripts/verify-aws.ps1 -PortalFlow` prueba por HTTPS
 cuentas temporales, registro, documentos privados, avances, tareas, eventos
 gratuitos, cupos, cancelaciones, tutorias y el ciclo de rechazo, correccion y
