@@ -53,6 +53,7 @@ function InnovationLayout({ preview }) {
 }
 
 const actorRoutes = { admin: coordinationRoutes, estudiante: studentRoutes, externo: externalRoutes };
+const incubatorOnlyRoutes = ['seguimiento', 'reportes', 'solicitudes', 'registros', 'tutorias', 'catalogo'];
 
 function InnovaAlias({ section = 'equipos' }) {
   const { user } = usePortal(), { id } = useParams();
@@ -72,6 +73,7 @@ function IncubationAlias({ section = 'proyectos' }) {
 function portalRoutes(role, preview) {
   const base = `${preview ? '/vista-previa' : ''}/${rolePaths[role]}`;
   const layout = <PortalLayout role={role} preview={preview} />;
+  const protect = (element, options) => preview ? element : <RutaProtegida {...options}>{element}</RutaProtegida>;
   return <Route key={base} path={base} element={preview ? layout : <RutaProtegida rolesPermitidos={[role]}>{layout}</RutaProtegida>}>
     <Route index element={<Navigate to="inicio" replace />} />
     <Route path="inicio" element={<Home />} />
@@ -79,26 +81,29 @@ function portalRoutes(role, preview) {
     {role !== 'admin' && ['', '/:id'].map(suffix => <Route key={suffix} path={`asesoria${suffix}`} element={<RutaProtegida perfilesPermitidos={['asesor']}><Suspense fallback={<Skeleton />}><Advisor /></Suspense></RutaProtegida>} />)}
     {role === 'admin' && ['accesos', 'auditoria'].map(view => <Route key={view} path={`roles/${view}`} element={<RutaProtegida requiereAdministracion><Suspense fallback={<Skeleton />}><Governance key={view} audit={view === 'auditoria'} /></Suspense></RutaProtegida>} />)}
     <Route path="pagos" element={<Payments />} />
-    {actorRoutes[role].map(([path, element]) => <Route key={path} path={path} element={element} />)}
+    {actorRoutes[role].map(([path, element]) => {
+      const incubationOnly = role === 'admin' && incubatorOnlyRoutes.some(prefix => path === prefix || path.startsWith(`${prefix}/`));
+      return <Route key={path} path={path} element={incubationOnly ? protect(element, { departamentosPermitidos: ['incubadora'] }) : element} />;
+    })}
     {role === 'estudiante' && <Route path="proyectos/innovatec/equipos" element={<Teams />} />}
     {role === 'estudiante' && <Route path="proyectos/innovatec/equipos/:id" element={<TeamDetail />} />}
-    {role === 'admin' && <Route path="innovatec" element={<Teams />} />}
-    {role === 'admin' && <Route path="innovatec/convocatoria" element={<CallAdmin />} />}
-    {role === 'admin' && <Route path="innovatec/equipos" element={<Teams />} />}
-    {role === 'admin' && <Route path="innovatec/equipos/:id" element={<TeamDetail />} />}
-    {role === 'admin' && <Route path="innovatec/platicas" element={<Talks />} />}
-    {role === 'admin' && <Route path="innovatec/diplomas" element={<Diplomas />} />}
-    {role === 'admin' && <Route path="innovatec/seguimiento" element={<Teams seguimiento />} />}
-    {role === 'admin' && <Route path="catalogo" element={<CatalogAdmin />} />}
-    {role === 'admin' && <Route path="catalogo/hitos" element={<CatalogAdmin hitos />} />}
-    {role === 'admin' && <Route path="catalogo/ruta" element={<RouteSettings />} />}
-    {role === 'admin' && <Route path="seguimiento/ruta" element={<RouteDashboard />} />}
-    {role === 'admin' && <Route path="seguimiento/:id/ruta" element={<RouteWorkspace />} />}
+    {role === 'admin' && <Route path="innovatec" element={protect(<Teams />, { departamentosPermitidos: ['innovatec'] })} />}
+    {role === 'admin' && <Route path="innovatec/convocatoria" element={protect(<CallAdmin />, { departamentosPermitidos: ['innovatec'] })} />}
+    {role === 'admin' && <Route path="innovatec/equipos" element={protect(<Teams />, { departamentosPermitidos: ['innovatec'] })} />}
+    {role === 'admin' && <Route path="innovatec/equipos/:id" element={protect(<TeamDetail />, { departamentosPermitidos: ['innovatec'] })} />}
+    {role === 'admin' && <Route path="innovatec/platicas" element={protect(<Talks />, { departamentosPermitidos: ['innovatec'] })} />}
+    {role === 'admin' && <Route path="innovatec/diplomas" element={protect(<Diplomas />, { departamentosPermitidos: ['innovatec'] })} />}
+    {role === 'admin' && <Route path="innovatec/seguimiento" element={protect(<Teams seguimiento />, { departamentosPermitidos: ['innovatec'] })} />}
+    {role === 'admin' && <Route path="catalogo" element={protect(<CatalogAdmin />, { departamentosPermitidos: ['incubadora'] })} />}
+    {role === 'admin' && <Route path="catalogo/hitos" element={protect(<CatalogAdmin hitos />, { departamentosPermitidos: ['incubadora'] })} />}
+    {role === 'admin' && <Route path="catalogo/ruta" element={protect(<RouteSettings />, { departamentosPermitidos: ['incubadora'] })} />}
+    {role === 'admin' && <Route path="seguimiento/ruta" element={protect(<RouteDashboard />, { departamentosPermitidos: ['incubadora'] })} />}
+    {role === 'admin' && <Route path="seguimiento/:id/ruta" element={protect(<RouteWorkspace />, { departamentosPermitidos: ['incubadora'] })} />}
     {role === 'estudiante' && <Route path="proyectos/:id/ruta" element={<RouteWorkspace />} />}
-    {role === 'admin' && <Route path="reportes/indicadores" element={<Indicators />} />}
+    {role === 'admin' && <Route path="reportes/indicadores" element={protect(<Indicators />, { departamentosPermitidos: ['incubadora'] })} />}
     {role === 'admin' && <Route path="encuestas" element={<SurveyAdmin />} />}
     {role === 'admin' && <Route path="encuestas/resultados" element={<SurveyAdmin results />} />}
-    {role === 'admin' && ['semana', 'vencidos', 'inactivos'].map(view => <Route key={view} path={`seguimiento/${view}`} element={<Followups view={view} />} />)}
+    {role === 'admin' && ['semana', 'vencidos', 'inactivos'].map(view => <Route key={view} path={`seguimiento/${view}`} element={protect(<Followups view={view} />, { departamentosPermitidos: ['incubadora'] })} />)}
     {role === 'admin' && [
       ['difusion', 'piezas'], ['difusion/visitas', 'visitas'], ['difusion/plantillas', 'plantillas'], ['difusion/preguntas', 'preguntas'], ['eventos/fichas', 'fichas'],
     ].map(([path, collection]) => <Route key={path} path={path} element={<OutreachAdmin key={collection} collection={collection} />} />)}
@@ -124,19 +129,19 @@ export function AppRoutes({ enablePreview = false }) {
     <Route path="/incubadora/registro" element={<PublicIncubation section="registro" />} />
     <Route path="/incubadora/catalogo" element={<PublicIncubation section="catalogo" />} />
     <Route path="/incubadora/catalogo/:id" element={<PublicIncubation section="catalogo" />} />
-    <Route path="/incubadora/proyectos" element={<RutaProtegida rolesPermitidos={['admin', 'estudiante']}><IncubationAlias /></RutaProtegida>} />
-    <Route path="/incubadora/proyectos/:id" element={<RutaProtegida rolesPermitidos={['admin', 'estudiante']}><IncubationAlias /></RutaProtegida>} />
-    <Route path="/incubadora/proyectos/:id/bitacora" element={<RutaProtegida rolesPermitidos={['admin', 'estudiante']}><IncubationAlias /></RutaProtegida>} />
-    {['seguimientos', 'inactivos', 'indicadores'].map(section => <Route key={section} path={`/incubadora/${section}`} element={<RutaProtegida rolesPermitidos={['admin']}><IncubationAlias section={section} /></RutaProtegida>} />)}
+    <Route path="/incubadora/proyectos" element={<RutaProtegida rolesPermitidos={['admin', 'estudiante']} departamentosPermitidos={['incubadora']}><IncubationAlias /></RutaProtegida>} />
+    <Route path="/incubadora/proyectos/:id" element={<RutaProtegida rolesPermitidos={['admin', 'estudiante']} departamentosPermitidos={['incubadora']}><IncubationAlias /></RutaProtegida>} />
+    <Route path="/incubadora/proyectos/:id/bitacora" element={<RutaProtegida rolesPermitidos={['admin', 'estudiante']} departamentosPermitidos={['incubadora']}><IncubationAlias /></RutaProtegida>} />
+    {['seguimientos', 'inactivos', 'indicadores'].map(section => <Route key={section} path={`/incubadora/${section}`} element={<RutaProtegida rolesPermitidos={['admin']} departamentosPermitidos={['incubadora']}><IncubationAlias section={section} /></RutaProtegida>} />)}
     <Route path="/innovatec" element={<PublicInnova section="proceso" />} />
     {['proceso', 'convocatoria', 'inscripcion', 'platicas'].map(section => <Route key={section} path={`/innovatec/${section}`} element={<PublicInnova section={section} />} />)}
-    <Route path="/innovatec/equipos" element={<RutaProtegida rolesPermitidos={['admin', 'estudiante']}><InnovaAlias /></RutaProtegida>} />
-    <Route path="/innovatec/equipos/:id" element={<RutaProtegida rolesPermitidos={['admin', 'estudiante']}><InnovaAlias /></RutaProtegida>} />
-    {['diplomas', 'seguimiento'].map(section => <Route key={section} path={`/innovatec/${section}`} element={<RutaProtegida rolesPermitidos={['admin']}><InnovaAlias section={section} /></RutaProtegida>} />)}
+    <Route path="/innovatec/equipos" element={<RutaProtegida rolesPermitidos={['admin', 'estudiante']} departamentosPermitidos={['innovatec']}><InnovaAlias /></RutaProtegida>} />
+    <Route path="/innovatec/equipos/:id" element={<RutaProtegida rolesPermitidos={['admin', 'estudiante']} departamentosPermitidos={['innovatec']}><InnovaAlias /></RutaProtegida>} />
+    {['diplomas', 'seguimiento'].map(section => <Route key={section} path={`/innovatec/${section}`} element={<RutaProtegida rolesPermitidos={['admin']} departamentosPermitidos={['innovatec']}><InnovaAlias section={section} /></RutaProtegida>} />)}
     <Route path="/aviso-de-privacidad" element={<PublicContact section="privacidad" />} />
     {enablePreview && <Route path="/vista-previa" element={<Navigate to="/vista-previa/emprendedor/inicio" replace />} />}
     {(enablePreview ? [false, true] : [false]).flatMap(preview => ['estudiante', 'admin', 'externo'].map(role => portalRoutes(role, preview)))}
-    {(enablePreview ? [false, true] : [false]).map(preview => <Route key={`innovation-${preview}`} path={`${preview ? '/vista-previa' : ''}/innovatecnm`} element={preview ? <InnovationLayout preview /> : <RutaProtegida rolesPermitidos={['admin', 'estudiante']}><InnovationLayout /></RutaProtegida>}>
+    {(enablePreview ? [false, true] : [false]).map(preview => <Route key={`innovation-${preview}`} path={`${preview ? '/vista-previa' : ''}/innovatecnm`} element={preview ? <InnovationLayout preview /> : <RutaProtegida rolesPermitidos={['admin', 'estudiante']} departamentosPermitidos={['innovatec']}><InnovationLayout /></RutaProtegida>}>
       <Route index element={<Navigate to="inicio" replace />} />
       {['inicio', 'certamen', 'hackatec', 'innobotica', 'innovaccion', 'retos', 'registros'].map(section => <Route key={section} path={section} element={<Innovation section={section} />} />)}
     </Route>)}

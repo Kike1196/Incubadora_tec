@@ -126,6 +126,38 @@ export function PortalProvider({ children }) {
     }
     return perform(() => api.post(`/portal/events/${eventId}/register`, { resultado }));
   }
+  async function uploadPaymentReceipt(paymentId, file, fechaDeposito) {
+    if (preview) { notify('El envío de comprobantes requiere una inscripción real.'); return false; }
+    const body = new FormData();
+    body.append('file', file);
+    body.append('fecha_deposito', fechaDeposito);
+    return (await perform(() => api.post(`/portal/payments/${paymentId}/receipt`, body))) !== null;
+  }
+  async function reviewPayment(paymentId, estatus, observaciones = '') {
+    if (preview) { notify('La revisión de depósitos requiere una sesión real.'); return false; }
+    return (await perform(() => api.post(`/portal/payments/${paymentId}/review`, {
+      estatus,
+      estatus_anterior: 'En revisión',
+      observaciones,
+    }))) !== null;
+  }
+  async function downloadPaymentReceipt(payment) {
+    if (preview) { notify('Los comprobantes están disponibles en pagos de eventos reales.'); return false; }
+    setError('');
+    try {
+      const response = await api.get(`/portal/payments/${payment.id}/receipt`, { responseType: 'blob' });
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = payment.comprobante_nombre || `comprobante-${payment.id}`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return true;
+    } catch (err) {
+      setError(errorMessage(err));
+      return false;
+    }
+  }
   async function addType(nombre) {
     if (preview) { setData(previous => ({ ...previous, eventTypes: [...previous.eventTypes, nombre] })); return true; }
     return (await perform(() => api.post('/portal/event-types', { nombre }))) !== null;
@@ -212,6 +244,6 @@ export function PortalProvider({ children }) {
     } catch { setError('No se pudo descargar el anexo.'); }
   }
   return <Context.Provider value={{ data, user, preview, notice, notify, error, busy, loading: loadedFor !== identity,
-    paymentsMode, update, remove, register, addType, confirmAttendance, downloadCertificate, addMember, downloadFile, downloadRegistration, downloadRegistrationFile, reviewRegistration, uploadDocument, reviewDocument, refresh }}>{children}</Context.Provider>;
+    paymentsMode, update, remove, register, uploadPaymentReceipt, reviewPayment, downloadPaymentReceipt, addType, confirmAttendance, downloadCertificate, addMember, downloadFile, downloadRegistration, downloadRegistrationFile, reviewRegistration, uploadDocument, reviewDocument, refresh }}>{children}</Context.Provider>;
 }
 export const usePortal = () => useContext(Context);

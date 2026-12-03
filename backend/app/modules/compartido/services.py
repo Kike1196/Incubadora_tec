@@ -96,7 +96,11 @@ def record(db, model, key, lock=False):
 def project_access(db, user, key, owner_only=False):
     project = record(db, Proyecto, key, lock=True)
     member = db.get(IntegranteProyecto, (key, user.id))
-    if not admin(user) and (user.rol != RolUsuario.estudiante or (project.usuario_id != user.id and (owner_only or not member))):
+    if admin(user):
+        from app.access import has_project_access
+        if not has_project_access(db, user, key):
+            fail("No tienes acceso a este departamento.", 403)
+    elif user.rol != RolUsuario.estudiante or (project.usuario_id != user.id and (owner_only or not member)):
         fail("No tienes acceso a este proyecto.", 403)
     return project
 
@@ -117,7 +121,7 @@ def encode(value):
 
 def serialized(row):
     return {c.name: encode(getattr(row, c.name)) for c in row.__table__.columns
-            if c.name not in ("password_hash", "contenido", "auth_version")}
+            if c.name not in ("password_hash", "contenido", "comprobante_contenido", "auth_version")}
 
 
 

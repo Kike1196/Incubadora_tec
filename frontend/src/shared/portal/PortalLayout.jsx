@@ -26,6 +26,8 @@ export default function PortalLayout({
 }) {
   const { notice, notify, user, loading, error, busy, refresh } = usePortal();
   if (!preview && user) role = user.rol;
+  const canManageIncubadora = preview || user?.departamento === "institucional" || user?.departamento === "incubadora";
+  const canManageInnovaTec = preview || user?.departamento === "institucional" || user?.departamento === "innovatec";
   const navigate = useNavigate();
   const location = useLocation();
   const base = `${preview ? "/vista-previa" : ""}/${innovation ? "innovatecnm" : rolePaths[role]}`;
@@ -41,6 +43,15 @@ export default function PortalLayout({
         ["retos", "Retos Nacionales"],
         ["registros", "Registros"],
       ]
+    : role === "admin"
+      ? [
+          ["inicio", "Inicio"],
+          ["personas", "Personas"],
+          ["actividades", "Actividades"],
+          ["proyectos", "Proyectos"],
+          ["publicaciones", "Difusión"],
+          ...(canManageIncubadora ? [["reportes", "Reportes"]] : []),
+        ]
     : [
         links[role][0],
         ["boletin", "Boletín"],
@@ -61,39 +72,66 @@ export default function PortalLayout({
   const submenus =
     role === "admin" && !innovation
       ? {
+          personas: [
+            ["usuarios", "Usuarios"],
+            ["roles", "Roles y permisos"],
+            ...(canManageIncubadora ? [["solicitudes", "Solicitudes"], ["registros", "Registros"]] : []),
+            ...(user?.gestiona_accesos
+              ? [["roles/accesos", "Perfiles complementarios"], ["roles/auditoria", "Auditoría"]]
+              : []),
+          ],
+          actividades: [
+            ["eventos", "Eventos"],
+            ["pagos", "Pagos"],
+            ...(canManageIncubadora ? [["tutorias", "Tutorías"]] : []),
+          ],
+          proyectos: [
+            ...(canManageIncubadora
+              ? [
+                  ["seguimiento", "Seguimiento"],
+                  ["seguimiento/semana", "Seguimientos de la semana"],
+                  ["seguimiento/vencidos", "Seguimientos vencidos"],
+                  ["seguimiento/inactivos", "Inactivos"],
+                  ["catalogo", "Catálogo de servicios"],
+                  ["catalogo/hitos", "Hitos del catálogo"],
+                  ["catalogo/ruta", "Configuración de ruta"],
+                  ["seguimiento/ruta", "Ruta emprendedora"],
+                ]
+              : []),
+            ...(canManageInnovaTec
+              ? [
+                  ["innovatec", "Gestión InnovaTec"],
+                  ["innovatec/convocatoria", "Convocatoria InnovaTec"],
+                  ["innovatec/equipos", "Equipos InnovaTec"],
+                  ["innovatec/platicas", "Pláticas InnovaTec"],
+                  ["innovatec/diplomas", "Diplomas InnovaTec"],
+                  ["innovatec/seguimiento", "Seguimiento de equipos"],
+                ]
+              : []),
+          ],
           publicaciones: [
+            ["publicaciones", "Gestionar noticias"],
+            ["boletin", "Boletín"],
             ["difusion", "Difusión"],
             ["difusion/visitas", "Visitas a salones"],
             ["difusion/plantillas", "Plantillas de mensajes"],
             ["difusion/preguntas", "Preguntas frecuentes"],
             ["difusion/contacto", "Contacto y configuración"],
+            ["encuestas", "Encuestas"],
+            ["encuestas/resultados", "Resultados de encuestas"],
           ],
-          eventos: [["eventos/fichas", "Fichas institucionales"]],
-          ...(user?.gestiona_accesos
-            ? {
-                roles: [
-                  ["roles/accesos", "Perfiles complementarios"],
-                  ["roles/auditoria", "Auditoría"],
-                ],
-              }
-            : {}),
           reportes: [
+            ["reportes", "Resumen"],
             ["reportes/proyectos", "Proyectos"],
             ["reportes/emprendedores", "Emprendedores"],
             ["reportes/avances", "Avances"],
             ["reportes/estadisticas", "Estadísticas"],
             ["reportes/indicadores", "Indicadores"],
           ],
-          seguimiento: [
-            ["seguimiento/semana", "Seguimientos de la semana"],
-            ["seguimiento/vencidos", "Seguimientos vencidos"],
-            ["seguimiento/inactivos", "Inactivos"],
-            ["seguimiento/ruta", "Ruta emprendedora"],
-          ],
         }
       : {};
   const items = nav.map(([path, label]) => ({
-    to: `${base}/${path}${query}`,
+    to: `${base}/${submenus[path]?.[0]?.[0] || path}${query}`,
     label,
     end: path === "inicio",
     children: submenus[path]?.map(([child, title]) => ({
@@ -101,50 +139,11 @@ export default function PortalLayout({
       label: title,
     })),
   }));
-  if (role === "admin" && !innovation) {
-    for (const [path, label, children] of [
-      [
-        "encuestas",
-        "Encuestas",
-        [
-          ["encuestas", "Gestión"],
-          ["encuestas/resultados", "Resultados"],
-        ],
-      ],
-      [
-        "catalogo",
-        "Catálogo",
-        [
-          ["catalogo", "Servicios"],
-          ["catalogo/hitos", "Hitos"],
-          ["catalogo/ruta", "Configuración de ruta"],
-        ],
-      ],
-      [
-        "innovatec",
-        "Gestión InnovaTec",
-        [
-          ["innovatec/convocatoria", "Convocatoria"],
-          ["innovatec/equipos", "Equipos"],
-          ["innovatec/platicas", "Pláticas"],
-          ["innovatec/diplomas", "Diplomas"],
-          ["innovatec/seguimiento", "Seguimiento de equipos"],
-        ],
-      ],
-    ])
-      items.push({
-        to: `${base}/${path}`,
-        label,
-        children: children.map(([child, title]) => ({
-          to: `${base}/${child}`,
-          label: title,
-        })),
-      });
-  }
   if (!innovation && !preview && user?.perfil === "asesor")
     items.push({ to: `${base}/asesoria`, label: "Expedientes asignados" });
-  if (innovation) items.push({ to: home, label: "Incubadora" });
-  else if (role !== "externo")
+  if (innovation && (role !== "admin" || canManageIncubadora))
+    items.push({ to: home, label: "Incubadora" });
+  else if (!innovation && role !== "externo" && (role !== "admin" || canManageInnovaTec))
     items.push({
       to: `${preview ? "/vista-previa" : ""}/innovatecnm/inicio${preview ? `?rol=${role}` : ""}`,
       label: "InnovaTecNM",
@@ -158,7 +157,7 @@ export default function PortalLayout({
       </span>
       <div>
         <strong>{preview ? demoPeople[role] : user?.nombre}</strong>
-        <small>{roleNames[role]}</small>
+        <small>{roleNames[role]}{role === "admin" && user?.departamento ? ` · ${({ incubadora: "Incubadora", innovatec: "InnovaTec", institucional: "Institucional" })[user.departamento]}` : ""}</small>
       </div>
       <button type="button" className="text-button" onClick={logout}>
         {preview ? "Salir de vista previa" : "Cerrar sesión"}

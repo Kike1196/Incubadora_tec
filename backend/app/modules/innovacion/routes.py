@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session, defer
 from app.auth.security import get_current_user
+from app.access import require_department
 from app.database import get_db
 from app.document_storage import store_bytes, read_bytes
 from app.document_validation import MAX_DOCUMENT_BYTES, validate_document
@@ -20,7 +21,11 @@ from app.schemas.portal import InnovationInput
 from app.schemas.innovatec import ConvocatoriaInput, EquipoInput, EquipoEditInput, CambioEstado, RevisionDocumento, SeguimientoInput, DiplomaInput, PlaticaInput
 from app.modules.innovacion.services import audit, check_version, team_access, team_view, convocatoria_view, transition, file_metadata
 
-router = APIRouter(prefix="/portal/innovatec", tags=["InnovaTec local"])
+router = APIRouter(
+    prefix="/portal/innovatec",
+    tags=["InnovaTec local"],
+    dependencies=[Depends(require_department("innovatec"))],
+)
 public = APIRouter(prefix="/public/innovatec", tags=["InnovaTec público"])
 
 

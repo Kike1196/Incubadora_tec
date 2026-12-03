@@ -117,7 +117,7 @@ for (const link of links) assert.ok(!render(link).includes('Página no encontrad
 
 const legacyMenus = {
   emprendedor: ['inicio', 'boletin', 'proyectos', 'avances', 'eventos', 'tutorias', 'pagos', 'inscripciones'],
-  coordinador: ['inicio', 'boletin', 'usuarios', 'roles', 'eventos', 'publicaciones', 'pagos', 'reportes', 'tutorias', 'seguimiento', 'solicitudes', 'registros'],
+  coordinador: ['inicio', 'usuarios', 'eventos', 'seguimiento', 'publicaciones', 'reportes'],
 };
 for (const [actor, paths] of Object.entries(legacyMenus)) {
   const html = render(`/vista-previa/${actor}/inicio`);
@@ -135,10 +135,18 @@ for (const [actor, paths] of Object.entries(legacyMenus)) {
   assert.ok(nav.includes('aria-current="page"'));
   assert.ok(!nav.includes('/brand/its.png') && !nav.includes('/brand/tecnm.png'));
   if (actor === 'emprendedor') assert.ok(!nav.includes('/encuestas') && !nav.includes('/catalogo') && !nav.includes('/usuarios'));
+  if (actor === 'coordinador') {
+    for (const label of ['Personas', 'Actividades', 'Proyectos', 'Difusión', 'Reportes']) {
+      assert.ok(nav.includes(label), `Coordinator navigation is missing ${label}`);
+    }
+    for (const label of ['Roles y permisos', 'Boletín', 'Resumen']) {
+      assert.ok(html.includes(label), `Coordinator submenu is missing ${label}`);
+    }
+  }
 }
 assert.ok(render('/vista-previa/externo/inicio').includes('module-grid'), 'External home remains unchanged');
 for (const path of ['/incubadora', '/innovatec', '/vinculacion', '/eventos', '/contacto', '/encuestas', '/aviso-de-privacidad']) assert.ok(!render(path).includes('Página no encontrada'));
-console.log('PASS: 14 legacy module destinations, menu order and roles, welcome without cards or module links, public routes and full official brand.');
+console.log('PASS: module destinations, grouped menu order and roles, welcome without cards or module links, public routes and full official brand.');
 
 const external = render('/vista-previa/externo/inicio');
 assert.ok(!external.includes('href="/vista-previa/externo/proyectos'), 'External user must not have project navigation');
@@ -278,10 +286,10 @@ globalThis.localStorage = { getItem: () => 'test-token' };
 const moduleContext = { data: moduleData, user: moduleData.users.find(u => u.id === 'ana'), loading: false, paymentsMode: 'deshabilitado', refresh() {}, notify() {} };
 const modulePage = path => renderHTML(<StaticRouter location={path}><PortalContext.Provider value={moduleContext}><AppRoutes /></PortalContext.Provider></StaticRouter>);
 const availability = modulePage('/coordinador/tutorias/disponibilidad');
-assert.ok(availability.includes('10:00'));
+assert.ok(availability.includes('10:00'), 'Coordinator availability should show its own time slot');
 assert.ok(!availability.includes('12:00'), 'Availability must only expose own blocks for editing');
-assert.ok(modulePage('/coordinador/eventos/pitch/editar').includes('Los cobros están deshabilitados'));
-assert.ok(modulePage('/coordinador/pagos').includes('Los cobros reales aún no están habilitados'));
+assert.ok(modulePage('/coordinador/eventos/pitch/editar').includes('Se requiere una cuenta bancaria para habilitar depósitos y comprobantes.'), 'Paid events should explain the required deposit setup');
+assert.ok(modulePage('/coordinador/pagos').includes('Los pagos están deshabilitados. Los eventos gratuitos siguen disponibles.'), 'Unconfigured payments should remain disabled');
 assert.ok(modulePage('/coordinador/reportes/proyectos').includes('Biotecnología'), 'Reports include specialties stored outside the initial catalog');
 const entrepreneurs = modulePage('/coordinador/reportes/emprendedores');
 assert.match(entrepreneurs, /Luis Peña<\/strong><\/td><td>luis.pena@its.edu.mx<\/td><td>Ing. Industrial<\/td><td>2<\/td>/, 'Reports count membership as well as ownership');
@@ -301,7 +309,8 @@ for (const route of ['/difusion', '/eventos', '/eventos/test-id', '/contacto', '
   assert.ok(!modulePage(route).includes('Página no encontrada'), `Public outreach route: ${route}`);
 }
 moduleContext.user = moduleData.users.find(u => u.id === 'diego');
-assert.ok(!modulePage('/coordinador/difusion').includes('Calendario de difusión'));
+const deniedOutreach = modulePage('/coordinador/difusion');
+assert.ok(!deniedOutreach.includes('Calendario de difusión'), `Coordinator-only outreach leaked to a student: ${deniedOutreach.slice(0, 500)}`);
 console.log('PASS: phase E public routes, six coordinator screens and coordinator role guard.');
 
 delete globalThis.localStorage;

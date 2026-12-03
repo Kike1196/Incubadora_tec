@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, defer
 from app.auth.security import get_current_user
 from app.database import get_db
 from app.models import Usuario, RolUsuario, PerfilAcceso, AuditoriaAcceso, ExpedienteIncubadora, Proyecto, Documento
-from app.access import require_manager, advisor_project, profile
+from app.access import require_manager, advisor_project, profile, department
 from app.schemas.incubadora import VersionInput
 from app.schemas.portal import Description
 from app.modules.compartido.services import fail, record, serialized
@@ -19,6 +19,7 @@ router = APIRouter(prefix='/portal/gobierno', tags=['Perfiles y auditoría'])
 
 class PerfilInput(VersionInput):
     perfil: Literal['asesor', 'administrador', 'sin_perfil']
+    departamento: Literal['incubadora', 'innovatec', 'institucional'] | None = None
     motivo: Description = Field(max_length=500)
 
 
@@ -26,7 +27,16 @@ class PerfilInput(VersionInput):
 def profiles(db: Session = Depends(get_db), user: Usuario = Depends(get_current_user)):
     require_manager(db, user)
     assigned_profiles = {row.usuario_id: row for row in db.scalars(select(PerfilAcceso))}
-    return [{**serialized(person), 'perfil': assigned_profiles[person.id].perfil if person.id in assigned_profiles else 'sin_perfil', 'version_perfil': assigned_profiles[person.id].version if person.id in assigned_profiles else 0} for person in db.scalars(select(Usuario).order_by(Usuario.nombre))]
+    return [{
+        **serialized(person),
+        'perfil': assigned_profiles[person.id].perfil if person.id in assigned_profiles else 'sin_perfil',
+        'departamento': (
+            assigned_profiles[person.id].departamento
+            if person.id in assigned_profiles
+            else department(db, person)
+        ) if person.rol == RolUsuario.admin else None,
+        'version_perfil': assigned_profiles[person.id].version if person.id in assigned_profiles else 0,
+    } for person in db.scalars(select(Usuario).order_by(Usuario.nombre))]
 
 
 @router.put('/perfiles/{key}')
@@ -44,6 +54,12 @@ def save_profile(key: UUID, payload: PerfilInput, db: Session = Depends(get_db),
         fail('El perfil Administrador requiere una cuenta administrativa existente.', 422)
     if payload.perfil == 'asesor' and person.rol == RolUsuario.admin:
         fail('Coordinación ya dispone de acceso a los expedientes.', 422)
+    if person.rol != RolUsuario.admin and payload.departamento is not None:
+        fail('Solo las cuentas coordinadoras tienen un departamento asignado.', 422)
+    if person.rol == RolUsuario.admin and payload.perfil == 'administrador' and payload.departamento not in (None, 'institucional'):
+        fail('El perfil Administrador debe pertenecer al departamento institucional.', 422)
+    if person.rol == RolUsuario.admin and payload.departamento == 'institucional' and payload.perfil != 'administrador':
+        fail('El acceso institucional requiere el perfil Administrador.', 422)
     if row and row.perfil == 'administrador' and payload.perfil != 'administrador':
         others = db.scalar(select(func.count()).select_from(PerfilAcceso).where(PerfilAcceso.perfil == 'administrador', PerfilAcceso.usuario_id != key))
         if not others:
@@ -53,7 +69,21 @@ def save_profile(key: UUID, payload: PerfilInput, db: Session = Depends(get_db),
         db.add(row)
     previous = row.perfil
     row.perfil = payload.perfil
-    audit(row, user, 'perfil_complementario', anterior=previous, perfil=row.perfil, motivo=payload.motivo)
+    previous_department = row.departamento
+    row.departamento = (
+        'institucional' if row.perfil == 'administrador'
+        else payload.departamento or row.departamento
+    )
+    audit(
+        row,
+        user,
+        'perfil_complementario',
+        anterior=previous,
+        perfil=row.perfil,
+        departamento_anterior=previous_department,
+        departamento=row.departamento,
+        motivo=payload.motivo,
+    )
     person.auth_version += 1
     db.commit()
     return {'perfil': row.perfil, 'version': row.version, 'requiere_login': key == user.id}

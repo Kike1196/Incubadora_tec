@@ -9,6 +9,7 @@ from sqlalchemy import select, func, or_
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.auth.security import get_current_user
+from app.access import require_department
 from app.models import Usuario, RolUsuario, Proyecto, HistorialEstatus, RegistroInicial, EquipoInnovaTec, Avance, Tarea, Documento, ConfiguracionIncubadora, ServicioCatalogo, HitoCatalogo, DiagnosticoIncubadora, ExpedienteIncubadora, AtencionIncubadora, ProyectoHito, CanalizacionIncubadora
 from app.schemas.incubadora import ConfiguracionInput, ServicioInput, HitoInput, DiagnosticoInput, RegistroProyectoInput, AtencionInput, EstadoInput, AsignacionInput, CumplimientoInput, CanalizacionInput
 from app.modules.compartido.services import admin, require_admin, fail, record, serialized, project_access, today
@@ -16,7 +17,11 @@ from app.modules.innovacion.services import audit, check_version
 from app.modules.incubadora.services import next_review, inactive, expediente, diagnostic_for, evidence, responsible, diagnostic_view, last_movement, STATES
 from app.modules.incubadora.registration_pdf import build_diagnostic_pdf
 
-router = APIRouter(prefix='/portal/incubadora', tags=['Incubadora institucional'])
+router = APIRouter(
+    prefix='/portal/incubadora',
+    tags=['Incubadora institucional'],
+    dependencies=[Depends(require_department('incubadora'))],
+)
 public = APIRouter(prefix='/public/incubadora', tags=['Incubadora pública'])
 
 

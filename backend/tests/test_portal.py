@@ -171,7 +171,55 @@ class PortalTest(unittest.TestCase):
         with Session(engine) as db:
             second = Usuario(nombre='Coordinador sin perfil', correo='f_coordinator@example.com', rol=RolUsuario.admin, password_hash=hash_password('TestPass2026!'))
             db.add(second); db.commit()
+        second_profile = self.request(
+            'PUT',
+            f'/portal/gobierno/perfiles/{second.id}',
+            {'version': 0, 'perfil': 'sin_perfil', 'departamento': 'innovatec', 'motivo': 'Asignación de departamento'},
+            coordinator,
+        )
+        self.assertEqual(second_profile['perfil'], 'sin_perfil')
+        profiles = self.request('GET', '/portal/gobierno/perfiles', token=coordinator)
+        self.assertEqual(next(row for row in profiles if row['id'] == str(second.id))['departamento'], 'innovatec')
         restricted = self.login('f_coordinator@example.com')
+        restricted_state = self.request('GET', '/portal/state', token=restricted)
+        self.assertEqual(restricted_state['user']['departamento'], 'innovatec')
+        self.request('GET', '/portal/incubadora/configuracion', token=restricted, status=403)
+        self.assertEqual(self.request('GET', '/portal/innovatec/convocatorias', token=restricted), [])
+        self.request('POST', '/portal/event-types', {'nombre': 'Eventos segmentados'}, coordinator)
+        event_ids = {}
+        future_event_date = (date.today() + timedelta(days=5)).isoformat()
+        for department_name in ('incubadora', 'innovatec'):
+            event_id = str(uuid4())
+            event_ids[department_name] = event_id
+            self.request('PUT', f'/portal/events/{event_id}', {
+                'nombre': f'Evento {department_name}',
+                'descripcion': 'Evento de prueba por departamento',
+                'tipo': 'Eventos segmentados',
+                'departamento': department_name,
+                'fecha': future_event_date,
+                'hora': '10:00',
+                'cupo': 10,
+                'precio': 0,
+                'modalidad': 'Presencial',
+                'estatus': 'Activo',
+            }, coordinator)
+        restricted_state = self.request('GET', '/portal/state', token=restricted)
+        self.assertEqual(
+            {event['id'] for event in restricted_state['data']['events']},
+            {event_ids['innovatec']},
+        )
+        self.request('PUT', f"/portal/events/{event_ids['incubadora']}", {
+            'nombre': 'Evento ajeno',
+            'descripcion': 'Intento de edición',
+            'tipo': 'Eventos segmentados',
+            'departamento': 'incubadora',
+            'fecha': future_event_date,
+            'hora': '10:00',
+            'cupo': 10,
+            'precio': 0,
+            'modalidad': 'Presencial',
+            'estatus': 'Activo',
+        }, restricted, status=403)
         self.request('GET', '/portal/gobierno/perfiles', token=restricted, status=403)
         self.request('GET', '/portal/gobierno/auditoria', token=restricted, status=403)
         self.request('PUT', f'/portal/users/{manager_id}', {'nombre': 'Intento', 'correo': 'admin@example.com', 'rol': 'admin', 'password': 'OtherPass2026!'}, restricted, status=403)
@@ -326,6 +374,29 @@ class PortalTest(unittest.TestCase):
         body += f'\r\n--{boundary}--\r\n'.encode()
         req = Request(self.base + f"/portal/projects/{project}/documents", data=body,
                       headers={"Authorization": "Bearer " + token, "Content-Type": f"multipart/form-data; boundary={boundary}"})
+        try:
+            response = urlopen(req, timeout=20)
+        except HTTPError as error:
+            response = error
+        result = response.read()
+        self.assertEqual(response.status, status, result)
+        return json.loads(result)
+
+    def upload_payment_receipt(self, payment, token, content, name="receipt.png", fecha_deposito=None, status=201):
+        boundary = "receipt-" + uuid4().hex
+        fecha_deposito = fecha_deposito or date.today().isoformat()
+        body = (
+            f'--{boundary}\r\nContent-Disposition: form-data; name="fecha_deposito"\r\n\r\n{fecha_deposito}\r\n'
+            f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\nContent-Type: image/png\r\n\r\n'
+        ).encode() + content + f'\r\n--{boundary}--\r\n'.encode()
+        req = Request(
+            self.base + f"/portal/payments/{payment}/receipt",
+            data=body,
+            headers={
+                "Authorization": "Bearer " + token,
+                "Content-Type": f"multipart/form-data; boundary={boundary}",
+            },
+        )
         try:
             response = urlopen(req, timeout=20)
         except HTTPError as error:
@@ -841,17 +912,47 @@ class PortalTest(unittest.TestCase):
         self.assertEqual(len(regs), 1)
         self.request("DELETE", f"/portal/registrations/{regs[0]['id']}", token=ext, status=403)
         self.request("DELETE", f"/portal/registrations/{regs[0]['id']}", token=admin)
-        self.request("PUT", f"/portal/events/{eventid}", {**event, "precio": 350}, admin)
-        self.request("POST", f"/portal/events/{eventid}/register", {}, a, status=400)
-        rejected = self.request("POST", f"/portal/events/{eventid}/register", {"resultado": "Rechazado"}, a)
-        self.assertFalse(rejected["confirmed"])
-        self.assertTrue(self.request("POST", f"/portal/events/{eventid}/register", {"resultado": "Pagado", "importe": 1}, a)["confirmed"])
+        self.request("PUT", f"/portal/events/{eventid}", {**event, "precio": 350}, admin, status=422)
+        paid_event = {
+            **event,
+            "precio": 350,
+            "banco_pago": "Banco de prueba",
+            "titular_pago": "Incubadora ITS",
+            "cuenta_pago": "012345678901234567",
+        }
+        self.request("PUT", f"/portal/events/{eventid}", paid_event, admin)
+        pending = self.request("POST", f"/portal/events/{eventid}/register", {}, a)
+        self.assertFalse(pending["confirmed"])
+        self.assertTrue(pending["requires_receipt"])
+        from PIL import Image
+        receipt_image = BytesIO()
+        Image.new("RGB", (40, 40), "white").save(receipt_image, "PNG")
+        self.upload_payment_receipt(pending["payment_id"], a, receipt_image.getvalue())
+        self.request("GET", f"/portal/payments/{pending['payment_id']}/receipt", token=b, status=403)
+        self.assertEqual(
+            self.request("GET", f"/portal/payments/{pending['payment_id']}/receipt", token=a, binary=True),
+            receipt_image.getvalue(),
+        )
+        self.request("POST", f"/portal/payments/{pending['payment_id']}/review", {
+            "estatus": "Rechazado", "estatus_anterior": "En revisión", "observaciones": "",
+        }, admin, status=422)
+        self.request("POST", f"/portal/payments/{pending['payment_id']}/review", {
+            "estatus": "Rechazado", "estatus_anterior": "En revisión", "observaciones": "El importe no coincide.",
+        }, admin)
+        self.upload_payment_receipt(pending["payment_id"], a, receipt_image.getvalue())
+        self.request("POST", f"/portal/payments/{pending['payment_id']}/review", {
+            "estatus": "Pagado", "estatus_anterior": "En revisión",
+        }, admin)
         payments = self.request("GET", "/portal/state", token=a)["data"]["payments"]
-        self.assertEqual(next(p for p in payments if p["estatus"] == "Pagado")["importe"], 350)
+        paid = next(p for p in payments if p["estatus"] == "Pagado")
+        self.assertEqual(paid["importe"], 350)
+        self.assertEqual(paid["modo"], "deposito")
+        self.assertNotIn("comprobante_contenido", paid)
+        self.assertEqual(paid["observaciones"], "")
         self.assertEqual(self.request("GET", "/portal/state", token=b)["data"]["payments"], [])
         reg = self.request("GET", "/portal/state", token=a)["data"]["registrations"][0]
-        self.request("DELETE", f"/portal/registrations/{reg['id']}", token=a)
-        self.assertIn("Reembolsado", [p["estatus"] for p in self.request("GET", "/portal/state", token=a)["data"]["payments"]])
+        self.request("DELETE", f"/portal/registrations/{reg['id']}", token=a, status=400)
+        self.assertIn("Pagado", [p["estatus"] for p in self.request("GET", "/portal/state", token=a)["data"]["payments"]])
 
         slotid = str(uuid4())
         slot = {"fecha": future, "inicio": "09:00", "fin": "10:00"}

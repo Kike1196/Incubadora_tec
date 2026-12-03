@@ -4,7 +4,7 @@ import { usePortal } from '../../shared/portal/PortalContext.jsx';
 import { rolePaths } from '../../shared/portal/data.js';
 import { Skeleton } from '../../shared/portal/ui.jsx';
 
-export default function RutaProtegida({ children, rolesPermitidos, perfilesPermitidos, requiereAdministracion = false }) {
+export default function RutaProtegida({ children, rolesPermitidos, perfilesPermitidos, departamentosPermitidos, requiereAdministracion = false }) {
   const token = localStorage.getItem("access_token");
   const { user, loading, error, refresh } = usePortal();
 
@@ -19,6 +19,8 @@ export default function RutaProtegida({ children, rolesPermitidos, perfilesPermi
     return <Navigate to={`/${rolePaths[user.rol]}/inicio`} replace />;
   }
 
+  if (user.rol === 'admin' && departamentosPermitidos
+    && !departamentosPermitidos.includes(user.departamento) && user.departamento !== 'institucional') return <AccessDenied />;
   if (perfilesPermitidos && !perfilesPermitidos.includes(user.perfil) || requiereAdministracion && !user.gestiona_accesos) return <AccessDenied />;
   return children;
 }

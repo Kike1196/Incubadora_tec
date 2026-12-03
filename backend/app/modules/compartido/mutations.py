@@ -60,6 +60,10 @@ def save_initial_registrations(db, user, key, values, row, payload, new, collect
 def save_appointments(db, user, key, values, row, payload, new, collection):
     if user.rol == RolUsuario.externo:
         fail("Las tutorías requieren ser emprendedor.", 403)
+    if admin(user):
+        from app.access import has_department_access
+        if not has_department_access(db, user, "incubadora"):
+            fail("No tienes acceso a este departamento.", 403)
     if new:
         record(db, Usuario, user.id, lock=True)
     slot = record(db, Horario, values["slot"], lock=True)

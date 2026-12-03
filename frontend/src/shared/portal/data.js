@@ -12,7 +12,7 @@ export function initialData() {
   return {
     users: [
       { id: 'diego', nombre: 'Diego Ramírez', correo: 'diego.ramirez@its.edu.mx', rol: 'estudiante', especialidad: specialties[0] },
-      { id: 'ana', nombre: 'Ana Martínez', correo: 'ana.martinez@its.edu.mx', rol: 'admin', especialidad: '' },
+      { id: 'ana', nombre: 'Ana Martínez', correo: 'ana.martinez@its.edu.mx', rol: 'admin', departamento: 'incubadora', especialidad: '' },
       { id: 'karla', nombre: 'Karla Soto', correo: 'karla.soto@example.com', rol: 'externo', especialidad: '' },
       { id: 'luis', nombre: 'Luis Peña', correo: 'luis.pena@its.edu.mx', rol: 'estudiante', especialidad: specialties[1] },
     ],

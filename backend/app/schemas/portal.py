@@ -56,10 +56,14 @@ class EventInput(RequestInput):
     nombre: Name
     descripcion: Description
     tipo: Name
+    departamento: Literal["incubadora", "innovatec"] | None = None
     fecha: date
     hora: time
     cupo: StrictInt = Field(ge=1, le=10000)
     precio: Decimal = Field(ge=0, le=100000, decimal_places=2)
+    cuenta_pago: str = Field(default="", max_length=100)
+    titular_pago: str = Field(default="", max_length=160)
+    banco_pago: str = Field(default="", max_length=160)
     modalidad: Literal["Presencial", "En línea", "Híbrida"]
     estatus: Literal["Activo", "Pendiente", "Inactivo"]
 

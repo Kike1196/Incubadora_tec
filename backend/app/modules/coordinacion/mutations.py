@@ -49,8 +49,36 @@ def save_users(db, user, key, values, row, payload, new, collection):
 
 def save_events(db, user, key, values, row, payload, new, collection):
     require_admin(user)
+    from app.access import department, has_department_access
+    requested_department = values.get("departamento")
+    if row:
+        if not has_department_access(db, user, row.departamento):
+            fail("No tienes acceso a este evento.", 403)
+        if department(db, user) != "institucional" and requested_department is not None and requested_department != row.departamento:
+            fail("No puedes cambiar el departamento del evento.", 403)
+        values["departamento"] = row.departamento
+    else:
+        owner_department = department(db, user)
+        if owner_department == "institucional":
+            values["departamento"] = requested_department or "incubadora"
+        elif requested_department is None:
+            values["departamento"] = owner_department
+        elif requested_department != owner_department:
+            fail("Solo puedes crear eventos para tu departamento.", 403)
+    if values["departamento"] not in ("incubadora", "innovatec"):
+        fail("Selecciona un departamento válido para el evento.", 422)
     if not db.get(TipoEvento, values["tipo"]):
         fail("Selecciona un tipo de evento del catálogo.")
+    if values["precio"] > 0:
+        values["cuenta_pago"] = values.get("cuenta_pago", "").strip()
+        values["titular_pago"] = values.get("titular_pago", "").strip()
+        values["banco_pago"] = values.get("banco_pago", "").strip()
+        if not values["cuenta_pago"] or not values["titular_pago"] or not values["banco_pago"]:
+            fail("Indica el banco, titular y número de cuenta o CLABE para el pago del evento.", 422)
+    else:
+        values["cuenta_pago"] = ""
+        values["titular_pago"] = ""
+        values["banco_pago"] = ""
     count = db.scalar(select(func.count()).select_from(Inscripcion).where(Inscripcion.event == key, Inscripcion.estatus == "Confirmada"))
     if values["cupo"] < count:
         fail("El cupo no puede ser menor que las inscripciones confirmadas.")
@@ -62,6 +90,9 @@ def save_events(db, user, key, values, row, payload, new, collection):
 
 def save_slots(db, user, key, values, row, payload, new, collection):
     require_admin(user)
+    from app.access import has_department_access
+    if not has_department_access(db, user, "incubadora"):
+        fail("No tienes acceso a este departamento.", 403)
     # Serializar la comprobación de solapamientos por coordinador.
     record(db, Usuario, user.id, lock=True)
     if row and row.coordinador != user.id:

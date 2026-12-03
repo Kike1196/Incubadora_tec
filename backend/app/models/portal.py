@@ -1,6 +1,6 @@
 """Entidades persistentes de los módulos del portal."""
 import uuid
-from sqlalchemy import Column, String, Integer, Date, Time, Numeric, ForeignKey, UniqueConstraint, JSON, Boolean, DateTime, CheckConstraint, Index, func, column, text
+from sqlalchemy import Column, String, Integer, Date, Time, Numeric, ForeignKey, UniqueConstraint, JSON, Boolean, DateTime, CheckConstraint, Index, LargeBinary, func, column, text
 from sqlalchemy.dialects.postgresql import UUID
 from app.database import Base
 
@@ -34,14 +34,24 @@ class TipoEvento(Base):
 
 class Evento(Identified, Base):
     __tablename__ = "eventos"
-    __table_args__ = (CheckConstraint("cupo BETWEEN 1 AND 10000", name="ck_evento_cupo"), CheckConstraint("precio BETWEEN 0 AND 100000", name="ck_evento_precio"), CheckConstraint("modalidad IN ('Presencial', 'En línea', 'Híbrida')", name="ck_evento_modalidad"), CheckConstraint("estatus IN ('Activo', 'Pendiente', 'Inactivo')", name="ck_evento_estatus"))
+    __table_args__ = (
+        CheckConstraint("cupo BETWEEN 1 AND 10000", name="ck_evento_cupo"),
+        CheckConstraint("precio BETWEEN 0 AND 100000", name="ck_evento_precio"),
+        CheckConstraint("modalidad IN ('Presencial', 'En línea', 'Híbrida')", name="ck_evento_modalidad"),
+        CheckConstraint("estatus IN ('Activo', 'Pendiente', 'Inactivo')", name="ck_evento_estatus"),
+        CheckConstraint("departamento IN ('incubadora','innovatec')", name="ck_evento_departamento"),
+    )
     nombre = Column(String, nullable=False)
     descripcion = Column(String, nullable=False)
     tipo = Column(String, ForeignKey("tipos_evento.nombre"), nullable=False)
+    departamento = Column(String(20), nullable=False, default="incubadora", server_default="incubadora")
     fecha = Column(Date, nullable=False)
     hora = Column(Time, nullable=False)
     cupo = Column(Integer, nullable=False)
     precio = Column(Numeric(12, 2), nullable=False)
+    cuenta_pago = Column(String(100), nullable=True)
+    titular_pago = Column(String(160), nullable=True)
+    banco_pago = Column(String(160), nullable=True)
     modalidad = Column(String, nullable=False)
     estatus = Column(String, nullable=False)
 
@@ -65,6 +75,13 @@ class Pago(Identified, Base):
     estatus = Column(String, nullable=False)
     fecha = Column(Date, nullable=False)
     modo = Column(String, nullable=False, default="prueba", server_default="prueba")
+    fecha_deposito = Column(Date, nullable=True)
+    comprobante_nombre = Column(String, nullable=True)
+    comprobante_tipo = Column(String, nullable=True)
+    comprobante_contenido = Column(LargeBinary, nullable=True)
+    revisado_por_id = Column(UUID(as_uuid=True), ForeignKey("usuarios.id"), nullable=True)
+    revisado_en = Column(DateTime(timezone=True), nullable=True)
+    observaciones = Column(String, nullable=False, default="", server_default="")
 
 
 class Horario(Identified, Base):

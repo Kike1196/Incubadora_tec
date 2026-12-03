@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.auth.security import get_current_user
 from app.database import get_db
 from app.models import Usuario, Proyecto, TipoEvento, Solicitud, RegistroInicial
+from app.access import has_department_access
 from app.schemas.portal import RegistrationReviewInput, EventTypeInput
 from app.initial_registration import validate_data, merge_files
 from app.modules.compartido.services import fail, require_admin, record, registration_event
@@ -29,6 +30,8 @@ def event_type(payload: EventTypeInput, db: Session = Depends(get_db), user: Usu
 def review_registration(key: UUID, payload: RegistrationReviewInput,
                         db: Session = Depends(get_db), user: Usuario = Depends(get_current_user)):
     require_admin(user)
+    if not has_department_access(db, user, 'incubadora'):
+        fail('No tienes acceso a este departamento.', 403)
     row = record(db, RegistroInicial, key, lock=True)
     if row.estatus != payload.estatus_anterior:
         fail("El estado cambió. Actualiza los datos antes de continuar.", 409)
